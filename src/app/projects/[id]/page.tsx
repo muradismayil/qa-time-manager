@@ -6,6 +6,8 @@ import DeleteProjectDialog from "@/components/projects/DeleteProjectDialog";
 import NewVersionDialog from "@/components/projects/NewVersionDialog";
 import { TypeBadge, buttonClass } from "@/components/ui";
 import { getProjectDetail } from "@/lib/projects/queries";
+import { getModulesWithStats } from "@/lib/checklist/queries";
+import ModuleList from "@/components/modules/ModuleList";
 import { formatBudget, formatDate } from "@/lib/projects/format";
 import { suggestNextVersion } from "@/lib/projects/version";
 
@@ -37,6 +39,7 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
   const { id } = await params;
   const p = await getProjectDetail(id);
   if (!p) notFound();
+  const modules = await getModulesWithStats(p.id);
 
   const bugReserveMinutes = Math.round((p.timeBudgetMinutes * p.bugReservePercent) / 100);
 
@@ -112,9 +115,7 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
 
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Modules</h2>
-        <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-400">
-          Modules and checklists — coming in Phase 3.
-        </div>
+        <ModuleList projectId={p.id} modules={modules} />
       </section>
     </>
   );

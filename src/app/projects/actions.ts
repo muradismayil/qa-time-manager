@@ -131,7 +131,9 @@ export async function createNewVersion(
         if (!source)
           throw new ActionError({ ok: false, error: "Source project not found" });
 
-        const v = validateNewVersionInput(input, source.type);
+        const v = validateNewVersionInput(input, source.type, {
+          minDeadline: serverMinDeadline(),
+        });
         if (!v.ok) throw new ActionError({ ok: false, fieldErrors: v.fieldErrors });
         name = source.name;
         version = v.data.version;
@@ -150,8 +152,8 @@ export async function createNewVersion(
             os: v.data.os,
             browser: v.data.browser,
             device: v.data.device,
-            deadline: source.deadline,
-            timeBudgetMinutes: source.timeBudgetMinutes,
+            deadline: toDbDate(v.data.deadline),
+            timeBudgetMinutes: v.data.timeBudgetMinutes,
             bugReservePercent: source.bugReservePercent,
             previousVersionId: source.id,
             modules: {

@@ -8,6 +8,7 @@ import { Field, buttonClass, inputClass } from "@/components/ui";
 import { createNewVersion } from "@/app/projects/actions";
 import {
   duplicateMessage,
+  localToday,
   validateNewVersionInput,
   type FieldErrors,
   type NewVersionFormValues,
@@ -22,6 +23,8 @@ type Props = {
     os: string;
     browser: string | null;
     device: string | null;
+    deadline: string;
+    timeBudgetMinutes: number;
   };
   suggestedVersion: string;
   existingVersions: string[];
@@ -41,6 +44,9 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
       os: source.os,
       browser: source.browser ?? "",
       device: source.device ?? "",
+      deadline: source.deadline,
+      budgetHours: String(Math.floor(source.timeBudgetMinutes / 60)),
+      budgetMinutes: String(source.timeBudgetMinutes % 60),
     };
   }
 
@@ -56,7 +62,7 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const v = validateNewVersionInput(values, source.type);
+    const v = validateNewVersionInput(values, source.type, { minDeadline: localToday() });
     if (!v.ok) return setErrors(v.fieldErrors);
     if (existingVersions.includes(v.data.version))
       return setErrors({ version: duplicateMessage(source.name, v.data.version) });
@@ -75,7 +81,12 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
     });
   }
 
-  const input = (field: keyof NewVersionFormValues, id: string, placeholder?: string) => (
+  const input = (
+    field: keyof NewVersionFormValues,
+    id: string,
+    placeholder?: string,
+    extra?: object,
+  ) => (
     <input
       id={id}
       className={inputClass}
@@ -84,6 +95,7 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
       placeholder={placeholder}
       aria-invalid={!!errors[field]}
       aria-describedby={errors[field] ? `${id}-error` : undefined}
+      {...extra}
     />
   );
 
@@ -125,6 +137,21 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
               </Field>
             </div>
           )}
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="Deadline" htmlFor="nv-deadline" error={errors.deadline} hint="Cannot be in the past">
+              {input("deadline", "nv-deadline", undefined, { type: "date" })}
+            </Field>
+            <div>
+              <span className="mb-1 block text-sm font-medium text-slate-700">Time budget</span>
+              <div className="flex items-center gap-2">
+                {input("budgetHours", "nv-hours", "0", { inputMode: "numeric", "aria-label": "Hours", "aria-invalid": !!errors.budget })}
+                <span className="text-sm text-slate-500">h</span>
+                {input("budgetMinutes", "nv-minutes", "0", { inputMode: "numeric", "aria-label": "Minutes", "aria-invalid": !!errors.budget })}
+                <span className="text-sm text-slate-500">min</span>
+              </div>
+              {errors.budget && <p className="mt-1 text-sm text-red-600">{errors.budget}</p>}
+            </div>
+          </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

@@ -24,6 +24,9 @@ export type NewVersionFormValues = {
   os: string;
   browser: string;
   device: string;
+  deadline: string;
+  budgetHours: string;
+  budgetMinutes: string;
 };
 
 /** Normalized data ready for the database. */
@@ -39,11 +42,13 @@ export type ProjectData = {
   bugReservePercent: number;
 };
 
-export type EnvironmentData = {
+export type NewVersionData = {
   version: string;
   os: string;
   browser: string | null;
   device: string | null;
+  deadline: string; // YYYY-MM-DD
+  timeBudgetMinutes: number;
 };
 
 export type FieldErrors = Partial<Record<string, string>>;
@@ -123,6 +128,32 @@ function parseIntField(raw: string, emptyValue: number | null): number | null {
   return Number.parseInt(raw, 10);
 }
 
+/** Shared deadline rule (project form + new-version dialog). */
+function validateDeadline(
+  deadline: string,
+  minDeadline: string | undefined,
+  errors: FieldErrors,
+): string {
+  if (!deadline) errors.deadline = "Deadline is required";
+  else if (!isValidDate(deadline)) errors.deadline = "Enter a valid date";
+  else if (minDeadline && deadline < minDeadline)
+    errors.deadline = "Deadline cannot be in the past";
+  return deadline;
+}
+
+/** Shared time budget rule: hours + minutes, total > 0. Returns minutes. */
+function validateBudget(v: Record<string, unknown>, errors: FieldErrors): number {
+  const hours = parseIntField(str(v.budgetHours), 0);
+  const minutes = parseIntField(str(v.budgetMinutes), 0);
+  if (hours === null || hours > HOURS_MAX)
+    errors.budget = `Hours must be a whole number from 0 to ${HOURS_MAX}`;
+  else if (minutes === null || minutes > 59)
+    errors.budget = "Minutes must be a whole number from 0 to 59";
+  else if (hours * 60 + minutes <= 0)
+    errors.budget = "Time budget must be greater than 0";
+  return (hours ?? 0) * 60 + (minutes ?? 0);
+}
+
 export function validateProjectInput(
   input: unknown,
   options: { minDeadline?: string } = {},
@@ -150,20 +181,8 @@ export function validateProjectInput(
   const device = str(v.device);
   validateEnvironment(type, os, browser, device, errors);
 
-  const deadline = str(v.deadline);
-  if (!deadline) errors.deadline = "Deadline is required";
-  else if (!isValidDate(deadline)) errors.deadline = "Enter a valid date";
-  else if (options.minDeadline && deadline < options.minDeadline)
-    errors.deadline = "Deadline cannot be in the past";
-
-  const hours = parseIntField(str(v.budgetHours), 0);
-  const minutes = parseIntField(str(v.budgetMinutes), 0);
-  if (hours === null || hours > HOURS_MAX)
-    errors.budget = `Hours must be a whole number from 0 to ${HOURS_MAX}`;
-  else if (minutes === null || minutes > 59)
-    errors.budget = "Minutes must be a whole number from 0 to 59";
-  else if (hours * 60 + minutes <= 0)
-    errors.budget = "Time budget must be greater than 0";
+  const deadline = validateDeadline(str(v.deadline), options.minDeadline, errors);
+  const timeBudgetMinutes = validateBudget(v, errors);
 
   const reserve = parseIntField(str(v.bugReservePercent), null);
   if (reserve === null || reserve < RESERVE_MIN || reserve > RESERVE_MAX)
@@ -182,7 +201,7 @@ export function validateProjectInput(
       browser: type === "WEB" ? browser : null,
       device: type === "MOBILE" ? device : null,
       deadline,
-      timeBudgetMinutes: (hours as number) * 60 + (minutes as number),
+      timeBudgetMinutes,
       bugReservePercent: reserve as number,
     },
   };
@@ -192,7 +211,8 @@ export function validateProjectInput(
 export function validateNewVersionInput(
   input: unknown,
   type: ProjectTypeValue,
-): ValidationResult<EnvironmentData> {
+  options: { minDeadline?: string } = {},
+): ValidationResult<NewVersionData> {
   const v = (input ?? {}) as Record<string, unknown>;
   const errors: FieldErrors = {};
   const version = str(v.version);
@@ -201,6 +221,8 @@ export function validateNewVersionInput(
   const browser = str(v.browser);
   const device = str(v.device);
   validateEnvironment(type, os, browser, device, errors);
+  const deadline = validateDeadline(str(v.deadline), options.minDeadline, errors);
+  const timeBudgetMinutes = validateBudget(v, errors);
   if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
   return {
     ok: true,
@@ -209,6 +231,8 @@ export function validateNewVersionInput(
       os,
       browser: type === "WEB" ? browser : null,
       device: type === "MOBILE" ? device : null,
+      deadline,
+      timeBudgetMinutes,
     },
   };
 }

@@ -119,11 +119,36 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
     server is the source of truth. Unique (name, version) via pre-check AND
     catching Prisma `P2002` (verified the pg adapter maps it).
   - Deadline "not in the past" only on create; server allows 1 day tolerance
-    (user's local date can be behind UTC). Copying a version keeps the
-    source deadline, budget and reserve.
+    (user's local date can be behind UTC). The "Create new version" dialog
+    asks for version, environment, deadline (not in the past) and time
+    budget (pre-filled from the source); the bug reserve is copied.
   - Toasts via `useToast()` (`src/components/ToastProvider.tsx`), dialogs via
     native `<dialog>` (`src/components/Modal.tsx`).
-  No modules UI and no AI code yet.
+- **Phase 3 — done.** Modules + manual checklists:
+  - Module list on `/projects/[id]` (`ModuleList`): add, rename, delete
+    (confirm shows item count), reorder ▲/▼, Functional/GUI progress
+    (executed/total), failed count, links to both checklists.
+  - Checklist pages `/projects/[id]/modules/[moduleId]/functional|gui`
+    share `ChecklistScreen`; description editor (Generate button disabled
+    until Phase 4), summary bar, sort (severity default / status /
+    category / newest), multi-select status + category filters.
+  - Status changes are optimistic (`useOptimistic`), rolled back with an
+    error toast when the server rejects them.
+  - Actions: `src/app/projects/[id]/modules/actions.ts`; shared validation:
+    `src/lib/checklist/validation.ts`.
+  No AI code yet.
+
+## Checklist rules
+
+- Module names are unique per project, **case-insensitive** (pre-check +
+  P2002). Reorder rewrites positions as 0..n-1 in one transaction.
+- Status is saved together with its field in ONE update:
+  Fail ⇒ `actualResult` required (≤2000); Blocked/Skipped ⇒ `comment`
+  required (≤200). The field that does not apply is cleared by the server.
+- Leaving Fail/Blocked/Skipped with a non-empty field asks for confirmation
+  in the UI (Blocked ↔ Skipped keeps the comment).
+- Item text 5–300 chars, expected result optional (≤1000), new items Not run.
+- "% executed" = items not in Not run / total.
 
 ## Next.js 16 notes (Cache Components is ON)
 
@@ -144,6 +169,16 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - `src/lib/projects/` — `validation.ts`, `version.ts`, `format.ts`, `queries.ts` (server-only)
 - `src/components/projects/` — `ProjectForm`, `NewVersionDialog`, `DeleteProjectDialog`
 - `src/components/ui.tsx` — Field, TypeBadge, button/input classes
+- `src/components/ConfirmDialog.tsx` — generic confirm modal
+- `src/components/modules/ModuleList.tsx` — module list on the project page
+- `src/components/checklist/` — `ChecklistScreen` (server), `DescriptionEditor`,
+  `ChecklistView`, `ItemRow`, `ItemFormDialog`
+- `src/lib/checklist/` — `constants.ts` (enums, labels, colors, sorting),
+  `validation.ts`, `queries.ts` (server-only)
+- `src/app/projects/[id]/modules/actions.ts` — module + checklist Server Actions
+- `src/app/projects/[id]/modules/[moduleId]/{functional,gui}/page.tsx`
+- New dynamic routes need `npx next typegen` (or `npm run dev`) before `tsc`
+  knows their `PageProps` types.
 - `src/app/dashboard/page.tsx` — Dashboard (placeholder)
 - `src/app/api/health/route.ts` — DB connection check
 - `src/components/Sidebar.tsx` — client component, highlights active link
