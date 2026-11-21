@@ -169,6 +169,18 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   instance on Vercel, resets on cold start (best effort).
 - Duplicate check: `normalizeText` (`src/lib/checklist/normalize.ts`) —
   lowercase, no punctuation/symbols, collapsed whitespace.
+- A checklist item = ONE verification with exactly one expected result;
+  the action may contain several steps.
+
+## Severity scale (company standard)
+
+- Severity definitions follow the company's **corporate Jira scale**. The
+  exact text lives in `src/lib/checklist/severity.ts`
+  (`SEVERITY_DEFINITIONS`, `severityDefinitionsText()`); do not reword it.
+- Phase 6 (bug reports) MUST use the same text via `severityDefinitionsText()`
+  (pass a different intro line if needed, e.g. "how serious this defect is").
+- GUI guidance: obvious serious UI defects → AVERAGE, small visual → MINOR,
+  suggestions → ENHANCEMENT; MAJOR/CRITICAL only if the UI blocks the page.
 
 ## Checklist rules
 

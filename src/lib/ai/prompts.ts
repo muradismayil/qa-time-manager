@@ -3,6 +3,7 @@
 // prompts are easy to read and improve.
 
 import { MAX_ITEMS, MIN_ITEMS } from "./config";
+import { severityDefinitionsText } from "@/lib/checklist/severity";
 import type { ChecklistTypeValue } from "@/lib/checklist/constants";
 
 export type PromptContext = {
@@ -18,12 +19,11 @@ const START = "<<<DESCRIPTION_START>>>";
 const END = "<<<DESCRIPTION_END>>>";
 
 // TECHNIQUE: definitions — exact allowed values the model may use.
-const SEVERITY_DEFINITIONS = `Severity (use exactly one of these values):
-- CRITICAL: failure blocks the main purpose of the feature or causes data loss/security problems; no workaround.
-- MAJOR: an important function works incorrectly; a workaround exists but is hard.
-- AVERAGE: a secondary function works incorrectly or a common case behaves unexpectedly.
-- MINOR: small issue with little impact on using the feature (cosmetic or rare case).
-- ENHANCEMENT: not a defect if it fails — a usability or polish improvement.`;
+// Severity text = the company's corporate Jira scale (shared with Phase 6).
+const SEVERITY_DEFINITIONS = severityDefinitionsText();
+
+// TECHNIQUE: clear rules — what counts as ONE checklist item.
+const ONE_CHECK_RULE = `1. One verification per item: each item has exactly one expected result. The action itself may contain several steps (e.g. "Enter a valid email and password and click Login" is ONE check).`;
 
 const CATEGORY_DEFINITIONS = `Category (use exactly one of these values):
 - POSITIVE: valid input / happy path works as described.
@@ -63,12 +63,12 @@ Do not write checks about visual layout or styling — those belong to the GUI c
 
   // TECHNIQUE: clear rules
   `Rules:
-1. One check per item. Never combine two checks with "and".
+${ONE_CHECK_RULE}
 2. Every item must be testable by a manual tester and written as an action (e.g. "Enter…", "Click…", "Submit…").
 3. No duplicates or near-duplicates.
 4. No vague items such as "Check everything works" or "Verify the form is correct".
 5. Stay strictly within the given description. Do not invent features, fields, limits or messages that are not stated or clearly implied. If a limit is not given, do not invent a number.
-6. Prefer the most important checks first; give critical flows a higher severity.`,
+6. Put the most important checks first. Choose the severity by how serious the defect would be if this check fails, using the definitions below.`,
 
   SEVERITY_DEFINITIONS,
   CATEGORY_DEFINITIONS,
@@ -79,7 +79,7 @@ Do not write checks about visual layout or styling — those belong to the GUI c
 {"text":"Submit the login form with a password one character shorter than the minimum length","expectedResult":"The form is not submitted and a message explains the minimum password length","severity":"MAJOR","category":"BOUNDARY"}
 Example of a BAD item (do not write like this):
 {"text":"Check that login and registration work correctly","expectedResult":"Everything works","severity":"CRITICAL","category":"POSITIVE"}
-Why it is bad: it combines two features, is not a concrete action, is not testable and the expected result is vague.`,
+Why it is bad: it checks two different features, has no single verifiable expected result, is not a concrete action and the expected result is vague.`,
 
   OUTPUT_FORMAT,
   INJECTION_GUARD,
@@ -96,7 +96,7 @@ Do not write checks about business logic or data processing — those belong to 
 
   // TECHNIQUE: clear rules
   `Rules:
-1. One check per item. Never combine two checks with "and".
+${ONE_CHECK_RULE}
 2. Every item must be verifiable by looking at or interacting with the screen and written as an action (e.g. "Hover over…", "Resize the window to…", "Open the page with…").
 3. No duplicates or near-duplicates.
 4. No vague items such as "Check the design looks good".
@@ -105,14 +105,15 @@ Do not write checks about business logic or data processing — those belong to 
 
   SEVERITY_DEFINITIONS,
   CATEGORY_DEFINITIONS,
-  `For a GUI checklist prefer UI, USABILITY and COMPATIBILITY. GUI defects are usually AVERAGE, MINOR or ENHANCEMENT; use MAJOR or CRITICAL only when the problem makes the page unusable (e.g. a primary button is hidden or unreadable).`,
+  `For a GUI checklist prefer UI, USABILITY and COMPATIBILITY.
+Severity for GUI checks (follow the definitions above): obvious, serious UI defects → AVERAGE; small visual defects → MINOR; suggestions → ENHANCEMENT. Use MAJOR or CRITICAL only when the UI defect blocks using the page (e.g. a primary button is hidden or not clickable).`,
 
   // TECHNIQUE: one good and one bad example (few-shot with reasons)
   `Example of a GOOD item:
 {"text":"Hover over the primary Save button","expectedResult":"The button changes to its hover color and the cursor becomes a pointer","severity":"MINOR","category":"UI"}
 Example of a BAD item (do not write like this):
 {"text":"Make sure the page is beautiful and responsive","expectedResult":"Looks good","severity":"MAJOR","category":"UI"}
-Why it is bad: "beautiful" is subjective, it mixes two checks, there is no concrete action and the expected result cannot be verified.`,
+Why it is bad: "beautiful" is subjective, it contains two separate verifications (look and responsiveness), there is no concrete action and the expected result cannot be verified.`,
 
   OUTPUT_FORMAT,
   INJECTION_GUARD,
