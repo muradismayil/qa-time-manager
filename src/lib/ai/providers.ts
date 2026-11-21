@@ -8,7 +8,6 @@ import {
   GROQ_URL,
 } from "./config";
 import type { Prompt } from "./prompts";
-import { GENERATED_ITEMS_JSON_SCHEMA } from "./schema";
 
 export type ProviderName = "Gemini" | "Groq";
 
@@ -26,7 +25,10 @@ export class AiError extends Error {
   }
 }
 
-export type ProviderCall = (prompt: Prompt) => Promise<string>;
+/** JSON schema sent to the provider for structured output. */
+export type OutputSchema = { name: string; schema: object };
+
+export type ProviderCall = (prompt: Prompt, output: OutputSchema) => Promise<string>;
 
 const isRetryableStatus = (status: number) => status === 429 || status === 408 || status >= 500;
 
@@ -62,7 +64,7 @@ async function postJson(
 }
 
 /** Google Gemini generateContent with a JSON response schema. */
-export const callGemini: ProviderCall = async (prompt) => {
+export const callGemini: ProviderCall = async (prompt, output) => {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AiError("Gemini", "missing API key", false);
 
@@ -75,7 +77,7 @@ export const callGemini: ProviderCall = async (prompt) => {
       contents: [{ role: "user", parts: [{ text: prompt.user }] }],
       generationConfig: {
         responseMimeType: "application/json",
-        responseJsonSchema: GENERATED_ITEMS_JSON_SCHEMA,
+        responseJsonSchema: output.schema,
         thinkingConfig: { thinkingLevel: GEMINI_THINKING_LEVEL },
       },
     },
@@ -99,7 +101,7 @@ export const callGemini: ProviderCall = async (prompt) => {
 };
 
 /** Groq chat completions with strict JSON schema output. */
-export const callGroq: ProviderCall = async (prompt) => {
+export const callGroq: ProviderCall = async (prompt, output) => {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new AiError("Groq", "missing API key", false);
 
@@ -113,7 +115,7 @@ export const callGroq: ProviderCall = async (prompt) => {
       messages: [{ role: "user", content: `${prompt.system}\n\n---\n\n${prompt.user}` }],
       response_format: {
         type: "json_schema",
-        json_schema: { name: "checklist_items", strict: true, schema: GENERATED_ITEMS_JSON_SCHEMA },
+        json_schema: { name: output.name, strict: true, schema: output.schema },
       },
       include_reasoning: false,
       reasoning_effort: "low",

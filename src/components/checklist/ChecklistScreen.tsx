@@ -83,7 +83,7 @@ async function ChecklistContent({ params, type }: { params: Params; type: Checkl
       )}
 
       <DescriptionEditor key={`${module.id}-${type}`} moduleId={module.id} type={type} saved={description} />
-      <ChecklistView moduleId={module.id} type={type} items={items} />
+      <ChecklistView projectId={project.id} moduleId={module.id} type={type} items={items} />
     </>
   );
 }

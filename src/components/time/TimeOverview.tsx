@@ -1,15 +1,15 @@
 import type { TimeOverview as Overview } from "@/lib/planner/queries";
-import { formatMinutes } from "@/lib/planner/plan";
+import { formatMinutes, progress } from "@/lib/planner/plan";
 import { formatDate } from "@/lib/projects/format";
 
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "red" | "amber" }) {
+function Stat({ label, value, sub, tone, subTone }: { label: string; value: string; sub?: string; tone?: "red" | "amber"; subTone?: string }) {
   return (
     <div>
       <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
       <dd className={`mt-1 text-lg font-semibold tabular-nums ${tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : "text-slate-900"}`}>
         {value}
       </dd>
-      {sub && <dd className="text-xs text-slate-500">{sub}</dd>}
+      {sub && <dd className={`text-xs ${subTone ?? "text-slate-500"}`}>{sub}</dd>}
     </div>
   );
 }
@@ -17,6 +17,8 @@ function Stat({ label, value, sub, tone }: { label: string; value: string; sub?:
 /** Time overview card (server component; all numbers computed on the server). */
 export default function TimeOverview({ overview: o }: { overview: Overview }) {
   const remaining = o.testingRemainingMinutes;
+  const bug = progress(o.bugReserveMinutes, o.bugSpentMinutes);
+  const bugTone = { "not-planned": "text-slate-500", green: "text-emerald-700", yellow: "text-amber-700", red: "font-medium text-red-700" }[bug.color];
   const days = o.daysUntilDeadline;
   const deadlineText =
     days > 1 ? `${days} days` : days === 1 ? "1 day" : days === 0 ? "Due today" : `${-days} days ago`;
@@ -35,7 +37,8 @@ export default function TimeOverview({ overview: o }: { overview: Overview }) {
         <Stat
           label="Bug reserve"
           value={formatMinutes(o.bugReserveMinutes)}
-          sub={`${formatMinutes(o.bugSpentMinutes)} spent`}
+          sub={`${formatMinutes(o.bugSpentMinutes)} spent · ${bug.label}`}
+          subTone={bugTone}
         />
         <Stat label="Testing spent" value={formatMinutes(o.testingSpentMinutes)} />
         <Stat

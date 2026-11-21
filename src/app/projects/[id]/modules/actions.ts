@@ -20,10 +20,7 @@ import { normalizeText } from "@/lib/checklist/normalize";
 import { environmentSummary } from "@/lib/projects/format";
 import { AiUnavailableError, generateChecklistItems } from "@/lib/ai/generate";
 import { AI_UNAVAILABLE_MESSAGE } from "@/lib/ai/config";
-import { clientIp, rateLimit } from "@/lib/rate-limit";
-
-const GENERATE_LIMIT = 5;
-const GENERATE_WINDOW_MS = 60_000;
+import { checkAiRateLimit } from "@/lib/rate-limit";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const MODULE_NOT_FOUND = "Module not found";
@@ -251,11 +248,18 @@ export async function deleteItem(itemId: unknown): Promise<ActionResult> {
  * Fail ⇒ actualResult required; Blocked/Skipped ⇒ comment required;
  * the field that does not apply is cleared.
  */
+/**
+ * Saves the status together with its required field in one update.
+ * Fail ⇒ actualResult required; Blocked/Skipped ⇒ comment required;
+ * the field that does not apply is cleared.
+ * Leaving Fail when the item has a bug report deletes the report — only
+ * with `confirmDeleteReport: true` (the UI asks first).
+ */
 export async function setItemStatus(
   itemId: unknown,
   status: unknown,
-  fields: { actualResult?: unknown; comment?: unknown } = {},
-): Promise<ActionResult> {
+  fields: { actualResult?: unknown; comment?: unknown; confirmDeleteReport?: unknown } = {},
+): Promise<ActionResult | { ok: false; error: string; confirmReport: { number: number; status: string } }> {
   if (!isId(itemId)) return { ok: false, error: ITEM_NOT_FOUND };
   const v = validateStatusChange(status, fields ?? {});
   if (!v.ok) {
@@ -263,7 +267,26 @@ export async function setItemStatus(
     return { ok: false, error: msg, fieldErrors: v.fieldErrors };
   }
   try {
-    await prisma.checklistItem.update({ where: { id: itemId }, data: v.data });
+    const item = await prisma.checklistItem.findUnique({
+      where: { id: itemId },
+      select: { bugReport: { select: { id: true, number: true, status: true } } },
+    });
+    if (!item) return { ok: false, error: ITEM_NOT_FOUND };
+    const report = item.bugReport;
+    if (report && v.data.status !== "FAIL") {
+      if (fields?.confirmDeleteReport !== true)
+        return {
+          ok: false,
+          error: `The bug report BUG-${report.number} will be deleted — confirm first`,
+          confirmReport: { number: report.number, status: report.status },
+        };
+      await prisma.$transaction([
+        prisma.bugReport.delete({ where: { id: report.id } }),
+        prisma.checklistItem.update({ where: { id: itemId }, data: v.data }),
+      ]);
+    } else {
+      await prisma.checklistItem.update({ where: { id: itemId }, data: v.data });
+    }
     refresh();
     return { ok: true };
   } catch (e) {
@@ -284,12 +307,8 @@ export async function generateChecklist(
   if (!isId(moduleId) || !isChecklistType(checklistType))
     return { ok: false, error: MODULE_NOT_FOUND };
 
-  const limit = rateLimit(`generate:${clientIp(await headers())}`, GENERATE_LIMIT, GENERATE_WINDOW_MS);
-  if (!limit.ok)
-    return {
-      ok: false,
-      error: `Too many generation requests. Please wait ${Math.ceil(limit.retryAfterMs / 1000)} s and try again.`,
-    };
+  const limit = checkAiRateLimit(await headers());
+  if (!limit.ok) return { ok: false, error: limit.error };
 
   try {
     const mod = await prisma.module.findUnique({

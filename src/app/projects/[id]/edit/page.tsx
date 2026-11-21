@@ -38,6 +38,7 @@ async function EditProject({ params }: { params: Promise<{ id: string }> }) {
           os: p.os,
           browser: p.browser ?? "",
           device: p.device ?? "",
+          appUrl: p.appUrl ?? "",
           deadline: p.deadline,
           budgetHours: String(Math.floor(p.timeBudgetMinutes / 60)),
           budgetMinutes: String(p.timeBudgetMinutes % 60),

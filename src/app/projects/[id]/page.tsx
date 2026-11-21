@@ -11,6 +11,7 @@ import ModuleList from "@/components/modules/ModuleList";
 import TimeOverview from "@/components/time/TimeOverview";
 import PlannerPanel from "@/components/time/PlannerPanel";
 import { connection } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { formatBudget, formatDate } from "@/lib/projects/format";
 import { suggestNextVersion } from "@/lib/projects/version";
 
@@ -46,6 +47,7 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
   const time = await getProjectTime(p.id);
   if (!time) notFound();
   const modules = time.modules;
+  const bugCount = await prisma.bugReport.count({ where: { projectId: p.id } });
 
   const bugReserveMinutes = time.overview.bugReserveMinutes;
 
@@ -70,6 +72,9 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
             )}
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link href={`/projects/${p.id}/bugs`} className={buttonClass.secondary}>
+              Bug reports ({bugCount})
+            </Link>
             <Link href={`/projects/${p.id}/edit`} className={buttonClass.secondary}>
               Edit
             </Link>
@@ -98,6 +103,13 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
               <Info label="Device">{p.device}</Info>
               <Info label="OS">{p.os}</Info>
             </>
+          )}
+          {p.appUrl && (
+            <Info label={p.type === "WEB" ? "Application URL" : "App link"}>
+              <a href={p.appUrl} target="_blank" rel="noopener noreferrer" className="break-all underline">
+                {p.appUrl}
+              </a>
+            </Info>
           )}
           <Info label="Deadline">{formatDate(p.deadline)}</Info>
           <Info label="Time budget">{formatBudget(p.timeBudgetMinutes)}</Info>

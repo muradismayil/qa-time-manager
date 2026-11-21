@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { bugKey } from "@/lib/bugs/format";
 import { getModulesWithStats, type ModuleWithStats } from "@/lib/checklist/queries";
 import { bugReserveMinutes, calculatePlan, suggestedOrder, type PlanResult, type OrderEntry } from "./plan";
 
@@ -41,7 +42,17 @@ export async function getProjectTime(projectId: string): Promise<ProjectTime | n
   if (!project) return null;
   // Taken after the first DB read (Cache Components: no clock before I/O).
   const serverNow = new Date();
-  const modules = await getModulesWithStats(projectId, serverNow);
+  const [modules, bugEntries] = await Promise.all([
+    getModulesWithStats(projectId, serverNow),
+    prisma.timeEntry.findMany({
+      where: { kind: "BUG_REPORTING", module: { projectId } },
+      select: { startedAt: true, endedAt: true },
+    }),
+  ]);
+  const bugSpentMs = bugEntries.reduce(
+    (sum, e) => sum + Math.max(0, (e.endedAt ?? serverNow).getTime() - e.startedAt.getTime()),
+    0,
+  );
 
   const reserve = bugReserveMinutes(project.timeBudgetMinutes, project.bugReservePercent);
   const testing = project.timeBudgetMinutes - reserve;
@@ -53,7 +64,7 @@ export async function getProjectTime(projectId: string): Promise<ProjectTime | n
       budgetMinutes: project.timeBudgetMinutes,
       testingMinutes: testing,
       bugReserveMinutes: reserve,
-      bugSpentMinutes: 0, // BUG_REPORTING tracking arrives in Phase 6
+      bugSpentMinutes: Math.floor(bugSpentMs / 60_000),
       testingSpentMinutes: spent,
       testingRemainingMinutes: testing - spent,
       plannedTotalMinutes: modules.reduce((s, m) => s + (m.time.plannedMinutes ?? 0), 0),
@@ -86,32 +97,38 @@ export async function computeProjectPlan(projectId: string): Promise<PlanResult 
 }
 
 export type RunningTimer = {
-  moduleId: string;
-  moduleName: string;
-  projectId: string;
+  kind: "TESTING" | "BUG_REPORTING";
+  /** Module name, or "Bug report BUG-N". */
+  label: string;
+  /** Where the sidebar badge links to. */
+  href: string;
   projectLabel: string;
   startedAt: string;
   serverNow: string;
 };
 
-/** The single open timer in the app, if any. */
+/** The single open timer in the app (testing or bug reporting), if any. */
 export async function getRunningTimer(): Promise<RunningTimer | null> {
   const entry = await prisma.timeEntry.findFirst({
-    where: { endedAt: null, kind: "TESTING" },
+    where: { endedAt: null },
     orderBy: { startedAt: "desc" },
     select: {
+      kind: true,
       startedAt: true,
+      bugReport: { select: { id: true, number: true } },
       module: {
         select: { id: true, name: true, project: { select: { id: true, name: true, version: true } } },
       },
     },
   });
   if (!entry) return null;
+  const project = entry.module.project;
+  const bug = entry.kind === "BUG_REPORTING" ? entry.bugReport : null;
   return {
-    moduleId: entry.module.id,
-    moduleName: entry.module.name,
-    projectId: entry.module.project.id,
-    projectLabel: `${entry.module.project.name} v${entry.module.project.version}`,
+    kind: entry.kind,
+    label: bug ? `Bug report ${bugKey(bug.number)}` : entry.module.name,
+    href: bug ? `/projects/${project.id}/bugs/${bug.id}` : `/projects/${project.id}`,
+    projectLabel: `${project.name} v${project.version}`,
     startedAt: entry.startedAt.toISOString(),
     serverNow: new Date().toISOString(),
   };

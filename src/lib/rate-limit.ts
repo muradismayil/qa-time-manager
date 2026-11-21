@@ -35,3 +35,19 @@ export function clientIp(h: Headers): string {
   if (forwarded) return forwarded.split(",")[0].trim();
   return h.get("x-real-ip") ?? "unknown";
 }
+
+/** Shared limit for ALL AI generation (checklists + bug reports). */
+export const AI_RATE_LIMIT = 5;
+export const AI_RATE_WINDOW_MS = 60_000;
+
+/** Checks the shared AI rate limit for the current request's IP. */
+export function checkAiRateLimit(h: Headers): { ok: true } | { ok: false; error: string; retryAfterSeconds: number } {
+  const r = rateLimit(`ai:${clientIp(h)}`, AI_RATE_LIMIT, AI_RATE_WINDOW_MS);
+  if (r.ok) return { ok: true };
+  const retryAfterSeconds = Math.max(1, Math.ceil(r.retryAfterMs / 1000));
+  return {
+    ok: false,
+    retryAfterSeconds,
+    error: `Too many generation requests. Please wait ${retryAfterSeconds} s and try again.`,
+  };
+}

@@ -23,6 +23,7 @@ type Props = {
     os: string;
     browser: string | null;
     device: string | null;
+    appUrl: string | null;
     deadline: string;
     timeBudgetMinutes: number;
   };
@@ -44,6 +45,7 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
       os: source.os,
       browser: source.browser ?? "",
       device: source.device ?? "",
+      appUrl: source.appUrl ?? "",
       deadline: source.deadline,
       budgetHours: String(Math.floor(source.timeBudgetMinutes / 60)),
       budgetMinutes: String(source.timeBudgetMinutes % 60),
@@ -137,6 +139,13 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
               </Field>
             </div>
           )}
+          <Field
+            label={source.type === "WEB" ? "Application URL (optional)" : "App download / store link (optional)"}
+            htmlFor="nv-appUrl"
+            error={errors.appUrl}
+          >
+            {input("appUrl", "nv-appUrl", "https://…", { type: "url" })}
+          </Field>
           <div className="grid grid-cols-2 gap-4">
             <Field label="Deadline" htmlFor="nv-deadline" error={errors.deadline} hint="Cannot be in the past">
               {input("deadline", "nv-deadline", undefined, { type: "date" })}

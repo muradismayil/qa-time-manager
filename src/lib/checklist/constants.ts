@@ -89,6 +89,8 @@ export type ChecklistItemView = {
   actualResult: string | null;
   position: number;
   createdAt: string;
+  /** The item's bug report (Phase 6), if any. */
+  bugReport: { id: string; number: number; status: "DRAFT" | "READY" | "REPORTED" } | null;
 };
 
 export type SortKey = "severity" | "status" | "category" | "newest";

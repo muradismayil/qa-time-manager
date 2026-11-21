@@ -70,6 +70,7 @@ export async function getProjectDetail(id: string) {
     os: p.os,
     browser: p.browser,
     device: p.device,
+    appUrl: p.appUrl,
     deadline: toIsoDate(p.deadline),
     timeBudgetMinutes: p.timeBudgetMinutes,
     bugReservePercent: p.bugReservePercent,

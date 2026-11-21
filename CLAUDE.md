@@ -155,6 +155,57 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
     `src/lib/planner/queries.ts`, actions `src/app/projects/[id]/time-actions.ts`.
   - `/` → `/projects` redirect lives in `next.config.ts` (`redirects()`).
 
+- **Phase 6 — done.** Bug reports:
+  - Migration `phase6_bug_reports`: `Project.appUrl`; BugReport `projectId` +
+    `number` (unique per project, BUG-N), `preconditions`, `additionalInfo`,
+    `steps String[]`, `aiSuggestedSeverity`, `aiSeverityReason`, `provider`,
+    `manuallyEdited`.
+  - "Generate bug report" on failed items (ItemRow), bug list
+    `/projects/[id]/bugs` (filters, batch generation), editor
+    `/projects/[id]/bugs/[bugId]` (`BugEditor`).
+  - Actions: `src/app/projects/[id]/bugs/actions.ts`; logic `src/lib/bugs/`;
+    timer core shared in `src/lib/timers/core.ts`; beacon stop route
+    `POST /api/bug-timer/stop`.
+
+## Bug report rules (Phase 6)
+
+- Field order everywhere (editor, view, export): Environment (snapshot:
+  OS + browser / device + OS, version, URL), Summary, Preconditions,
+  Steps to Reproduce, Actual Result, Expected Result, Additional
+  Information, Severity.
+- Summary: "<Page/Area>: <Sub-area>: <what is wrong> <when>", ≤150, no
+  trailing period. Step 1 is always "Open the <project> website: <appUrl>"
+  (Mobile: "Open the <project> application") — enforced in code after AI
+  generation (`parseBugReport`, `firstStepFor`).
+- Ready rules (`readyRuleResults`): summary 15–150 chars, contains ": ",
+  ≥2 steps, step 1 starts with "Open", actual + expected not empty.
+- Status: Draft (may be incomplete) → Ready (rules pass) → Reported (from
+  Ready). Back to Draft always allowed. Editing Ready/Reported keeps the
+  status but must keep passing the Ready rules; Reported shows a warning.
+- Regenerate updates the same report (number kept), status → Draft,
+  `manuallyEdited` reset; the UI warns when manual edits would be lost.
+- One report per item. Leaving Fail deletes the report — only with
+  `confirmDeleteReport: true` (UI confirm; extra line for Reported).
+- AI suggested severity is stored only when it differs from the item
+  severity; Accept/Keep clears it.
+- Duplicates: Jaccard on normalized words (stop words removed) of summary +
+  actual result, threshold 0.6, same project — warning only.
+- AI: `generateWithFallback()` in `src/lib/ai/generate.ts` (same Gemini →
+  Groq flow for checklists and bug reports). Shared rate limit
+  `checkAiRateLimit()` = 5 AI generations / minute / IP for BOTH features.
+- Bug prompt: `buildBugReportPrompt` in `src/lib/ai/prompts.ts`; severity
+  text via `severityDefinitionsText()` + the same calibration block; user
+  texts inside `<<<DATA_START>>>…<<<DATA_END>>>`.
+- Bug reporting timer (BUG_REPORTING entry linked to the report, same
+  one-timer rule and 3 h check): starts ONLY on Generate/Regenerate (editor
+  opened with `?startTimer=1`) or on the first edit (again after each save);
+  never just for viewing. Stops on Save, Close, unmount and tab close
+  (sendBeacon; entries > 3 h stay open so the question is asked later).
+  Testing is never auto-resumed — "Resume testing <module>" button.
+  Batch generation does not start timers.
+- Testing timer actions only touch TESTING entries of the module
+  (`findOpenEntry(tx, { moduleId, kind: "TESTING" })`).
+
 ## Time rules (Phase 5)
 
 - Severity weights (`src/lib/planner/config.ts`): Critical 5, Major 4,
@@ -183,7 +234,8 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   time (no hydration mismatch), then ticks with clock-offset correction.
   Never call `Date.now()` during render; in server components create
   `new Date()` only after `await connection()` or a DB read.
-- Dev-only quirk: in `next dev` the sidebar timer badge can appear several
+- Dev-only quirk: in `next dev` streamed content (sidebar timer badge, and on
+  the first compile also page content) can appear several
   seconds late (streamed content revealed late); production shows it in ~1–2 s.
 
 ## AI notes (Phase 4)
@@ -266,6 +318,12 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - `src/lib/planner/` — `config.ts` (weights), `plan.ts` (pure plan/order/progress),
   `queries.ts` (server-only: project time, running timer)
 - `src/app/projects/[id]/time-actions.ts` — planner + timer Server Actions
+- `src/lib/timers/core.ts` — shared timer core (lock, closeEntry, labels; server-only)
+- `src/lib/bugs/` — `format.ts`, `validation.ts` (Ready rules), `similarity.ts`, `queries.ts`
+- `src/app/projects/[id]/bugs/` — `page.tsx` (list), `[bugId]/page.tsx` (editor), `actions.ts`
+- `src/app/api/bug-timer/stop/route.ts` — beacon stop for the bug timer
+- `src/components/bugs/` — `BugList`, `BatchGenerate`, `BugEditor`, `parts.tsx`
+  (StepsEditor, ReadyChecklist, DuplicateWarning, SeveritySuggestion)
 - `src/components/time/` — `TimeOverview`, `PlannerPanel`, `TimerControls`,
   `LongEntryDialog`, `PlanVsActual`, `RunningTimerBadge`, `RunningTimerSlot`, `useServerNow`
 - `src/lib/checklist/` — `constants.ts` (enums, labels, colors, sorting),

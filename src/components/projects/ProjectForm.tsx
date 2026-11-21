@@ -23,6 +23,7 @@ export const emptyProjectForm: ProjectFormValues = {
   os: "",
   browser: "",
   device: "",
+  appUrl: "",
   deadline: "",
   budgetHours: "",
   budgetMinutes: "",
@@ -147,6 +148,17 @@ export default function ProjectForm(props: Props) {
             {textInput("os", "iOS 18")}
           </Field>
         </div>
+      )}
+
+      {values.type && (
+        <Field
+          label={values.type === "WEB" ? "Application URL (optional)" : "App download / store link (optional)"}
+          htmlFor="appUrl"
+          error={errors.appUrl}
+          hint="Used as step 1 of generated bug reports"
+        >
+          {textInput("appUrl", values.type === "WEB" ? "https://shop.example.com" : "https://apps.apple.com/…", { type: "url" })}
+        </Field>
       )}
 
       <div className="grid grid-cols-2 gap-4">

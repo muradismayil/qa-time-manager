@@ -156,6 +156,7 @@ export async function getChecklistPage(
       checklistItems: {
         where: { checklistType: type },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        include: { bugReport: { select: { id: true, number: true, status: true } } },
       },
     },
   });
@@ -172,9 +173,11 @@ export async function getChecklistPage(
     actualResult: i.actualResult,
     position: i.position,
     createdAt: i.createdAt.toISOString(),
+    bugReport: i.bugReport,
   }));
 
   return {
+    projectId,
     project: mod.project,
     module: { id: mod.id, name: mod.name },
     description:

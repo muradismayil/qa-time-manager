@@ -21,11 +21,11 @@ import type { StatusData } from "@/lib/checklist/validation";
 import ItemFormDialog from "./ItemFormDialog";
 import ItemRow from "./ItemRow";
 
-type Props = { moduleId: string; type: ChecklistTypeValue; items: ChecklistItemView[] };
+type Props = { projectId: string; moduleId: string; type: ChecklistTypeValue; items: ChecklistItemView[] };
 
-type StatusUpdate = StatusData & { id: string };
+type StatusUpdate = StatusData & { id: string; deleteReport?: boolean };
 
-export default function ChecklistView({ moduleId, type, items }: Props) {
+export default function ChecklistView({ projectId, moduleId, type, items }: Props) {
   const toast = useToast();
   const [, startTransition] = useTransition();
 
@@ -35,7 +35,11 @@ export default function ChecklistView({ moduleId, type, items }: Props) {
   const [optimisticItems, applyOptimistic] = useOptimistic(
     items,
     (state: ChecklistItemView[], upd: StatusUpdate) =>
-      state.map((i) => (i.id === upd.id ? { ...i, ...upd } : i)),
+      state.map((i) =>
+        i.id === upd.id
+          ? { ...i, status: upd.status, actualResult: upd.actualResult, comment: upd.comment, bugReport: upd.deleteReport ? null : i.bugReport }
+          : i,
+      ),
   );
 
   const [sort, setSort] = useState<SortKey>("severity");
@@ -43,14 +47,20 @@ export default function ChecklistView({ moduleId, type, items }: Props) {
   const [categoryFilter, setCategoryFilter] = useState<CategoryValue[]>([]);
   const [adding, setAdding] = useState(false);
 
-  function changeStatus(id: string, data: StatusData) {
+  function changeStatus(id: string, data: StatusData, opts: { deleteReport?: boolean } = {}) {
     startTransition(async () => {
-      applyOptimistic({ id, ...data });
+      applyOptimistic({ id, ...data, deleteReport: opts.deleteReport });
       const res = await setItemStatus(id, data.status, {
         actualResult: data.actualResult,
         comment: data.comment,
+        confirmDeleteReport: opts.deleteReport === true,
       });
-      if (res.ok) toast.success(`Status set to ${STATUS_LABELS[data.status]}`);
+      if (res.ok)
+        toast.success(
+          opts.deleteReport
+            ? `Status set to ${STATUS_LABELS[data.status]} — bug report deleted`
+            : `Status set to ${STATUS_LABELS[data.status]}`,
+        );
       else toast.error(`Status not saved: ${res.error ?? "server rejected the change"}`);
     });
   }
@@ -174,7 +184,7 @@ export default function ChecklistView({ moduleId, type, items }: Props) {
       ) : (
         <ul className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {visible.map((item) => (
-            <ItemRow key={item.id} item={item} onChangeStatus={changeStatus} />
+            <ItemRow key={item.id} projectId={projectId} item={item} onChangeStatus={changeStatus} />
           ))}
         </ul>
       )}

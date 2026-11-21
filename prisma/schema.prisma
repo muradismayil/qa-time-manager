@@ -76,6 +76,9 @@ model Project {
   browser String?
   device  String?
 
+  // Web: application URL. Mobile: app download / store link.
+  appUrl String?
+
   deadline          DateTime @db.Date
   timeBudgetMinutes Int
   // Share of the time budget reserved for bug reporting (time planner).
@@ -86,7 +89,8 @@ model Project {
   previousVersion   Project?  @relation("ProjectVersions", fields: [previousVersionId], references: [id], onDelete: SetNull)
   nextVersions      Project[] @relation("ProjectVersions")
 
-  modules Module[]
+  modules    Module[]
+  bugReports BugReport[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -170,18 +174,36 @@ model BugReport {
   checklistItemId String        @unique
   checklistItem   ChecklistItem @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
 
-  environment String
-  summary     String // "Where – What – When"
-  steps       String
-  expected    String
-  actual      String
-  severity    Severity
-  status      BugStatus @default(DRAFT)
+  // Sequential per project: BUG-1, BUG-2, …
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  number    Int
+
+  // Field order (editor/view/export): environment, summary, preconditions,
+  // steps, actual, expected, additionalInfo, severity.
+  environment    String
+  summary        String // "<Page/Area>: <Sub-area>: <what is wrong> <when>"
+  preconditions  String?
+  steps          String[]
+  actual         String
+  expected       String
+  additionalInfo String?
+  severity       Severity
+  status         BugStatus @default(DRAFT)
+
+  // AI suggestion kept until the user accepts or keeps the item severity.
+  aiSuggestedSeverity Severity?
+  aiSeverityReason    String?
+  /// "Gemini" | "Groq"
+  provider            String?
+  /// Set when the user saves edits; reset on (re)generation.
+  manuallyEdited      Boolean   @default(false)
 
   timeEntries TimeEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([projectId, number])
   @@index([status])
 }

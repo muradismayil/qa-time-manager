@@ -13,6 +13,7 @@ export type ProjectFormValues = {
   os: string;
   browser: string;
   device: string;
+  appUrl: string;
   deadline: string; // YYYY-MM-DD
   budgetHours: string;
   budgetMinutes: string;
@@ -24,6 +25,7 @@ export type NewVersionFormValues = {
   os: string;
   browser: string;
   device: string;
+  appUrl: string;
   deadline: string;
   budgetHours: string;
   budgetMinutes: string;
@@ -37,6 +39,7 @@ export type ProjectData = {
   os: string;
   browser: string | null;
   device: string | null;
+  appUrl: string | null;
   deadline: string; // YYYY-MM-DD
   timeBudgetMinutes: number;
   bugReservePercent: number;
@@ -47,6 +50,7 @@ export type NewVersionData = {
   os: string;
   browser: string | null;
   device: string | null;
+  appUrl: string | null;
   deadline: string; // YYYY-MM-DD
   timeBudgetMinutes: number;
 };
@@ -128,6 +132,25 @@ function parseIntField(raw: string, emptyValue: number | null): number | null {
   return Number.parseInt(raw, 10);
 }
 
+export const APP_URL_MAX = 500;
+
+/** Optional http(s) URL of the app under test (Web URL or store link). */
+function validateAppUrl(raw: string, errors: FieldErrors): string | null {
+  if (!raw) return null;
+  if (raw.length > APP_URL_MAX) {
+    errors.appUrl = `URL must be at most ${APP_URL_MAX} characters`;
+    return null;
+  }
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("protocol");
+  } catch {
+    errors.appUrl = "Enter a valid http(s) URL, e.g. https://example.com";
+    return null;
+  }
+  return raw;
+}
+
 /** Shared deadline rule (project form + new-version dialog). */
 function validateDeadline(
   deadline: string,
@@ -180,6 +203,7 @@ export function validateProjectInput(
   const browser = str(v.browser);
   const device = str(v.device);
   validateEnvironment(type, os, browser, device, errors);
+  const appUrl = validateAppUrl(str(v.appUrl), errors);
 
   const deadline = validateDeadline(str(v.deadline), options.minDeadline, errors);
   const timeBudgetMinutes = validateBudget(v, errors);
@@ -200,6 +224,7 @@ export function validateProjectInput(
       // Fields that do not apply to the type are cleared.
       browser: type === "WEB" ? browser : null,
       device: type === "MOBILE" ? device : null,
+      appUrl,
       deadline,
       timeBudgetMinutes,
       bugReservePercent: reserve as number,
@@ -221,6 +246,7 @@ export function validateNewVersionInput(
   const browser = str(v.browser);
   const device = str(v.device);
   validateEnvironment(type, os, browser, device, errors);
+  const appUrl = validateAppUrl(str(v.appUrl), errors);
   const deadline = validateDeadline(str(v.deadline), options.minDeadline, errors);
   const timeBudgetMinutes = validateBudget(v, errors);
   if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
@@ -231,6 +257,7 @@ export function validateNewVersionInput(
       os,
       browser: type === "WEB" ? browser : null,
       device: type === "MOBILE" ? device : null,
+      appUrl,
       deadline,
       timeBudgetMinutes,
     },

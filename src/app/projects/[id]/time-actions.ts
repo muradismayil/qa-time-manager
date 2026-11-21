@@ -5,13 +5,21 @@ import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/app/projects/actions";
 import { computeProjectPlan } from "@/lib/planner/queries";
 import type { PlanResult } from "@/lib/planner/plan";
-import { LONG_ENTRY_MINUTES, MAX_PLANNED_HOURS } from "@/lib/planner/config";
-import type { Prisma } from "@/generated/prisma/client";
+import { MAX_PLANNED_HOURS } from "@/lib/planner/config";
+import {
+  Confirm,
+  Fail,
+  closeEntry,
+  findOpenEntry,
+  pausedMessage,
+  runLocked,
+  type TimerConfirm,
+  type TimerOptions,
+  type Tx,
+} from "@/lib/timers/core";
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const MODULE_NOT_FOUND = "Module not found";
-/** Key for pg_advisory_xact_lock: serializes all timer changes app-wide. */
-const TIMER_LOCK_KEY = 5_150_001;
 
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0;
 const refreshAll = () => revalidatePath("/", "layout");
@@ -90,131 +98,63 @@ export async function setPlannedMinutes(
 }
 
 // ---------- Timers ----------
+// Core helpers (lock, closeEntry, labels) live in src/lib/timers/core.ts.
 
-export type TimerConfirm =
-  | { kind: "long"; target: "current" | "previous"; moduleName: string; minutes: number }
-  | { kind: "notRun"; count: number };
+export type { TimerConfirm, TimerOptions } from "@/lib/timers/core";
 
 export type TimerResult =
-  | { ok: true; pausedModule?: string }
+  | { ok: true; pausedMessage?: string }
   | { ok: false; error: string }
   | { ok: false; confirm: TimerConfirm };
 
-export type TimerOptions = {
-  /** Real duration for an entry that ran longer than LONG_ENTRY_MINUTES. */
-  confirmedMinutes?: number;
-  /** Finish even though Not run items remain. */
-  confirmNotRun?: boolean;
-};
-
-class Confirm extends Error {
-  constructor(public confirm: TimerConfirm) {
-    super("confirm");
-  }
-}
-class Fail extends Error {}
-
-type Tx = Prisma.TransactionClient;
-
-async function lock(tx: Tx) {
-  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(${TIMER_LOCK_KEY})`;
-}
-
-/**
- * Closes an open entry. Entries longer than LONG_ENTRY_MINUTES need a
- * confirmed duration (1..elapsed minutes); otherwise endedAt = now.
- */
-async function closeEntry(
-  tx: Tx,
-  entry: { id: string; startedAt: Date; moduleName: string },
-  now: Date,
-  target: "current" | "previous",
-  confirmedMinutes: unknown,
-) {
-  const elapsedMinutes = (now.getTime() - entry.startedAt.getTime()) / 60_000;
-  let endedAt = now;
-  if (elapsedMinutes > LONG_ENTRY_MINUTES) {
-    if (confirmedMinutes === undefined || confirmedMinutes === null)
-      throw new Confirm({ kind: "long", target, moduleName: entry.moduleName, minutes: Math.floor(elapsedMinutes) });
-    if (
-      typeof confirmedMinutes !== "number" ||
-      !Number.isInteger(confirmedMinutes) ||
-      confirmedMinutes < 1 ||
-      confirmedMinutes > Math.ceil(elapsedMinutes)
-    )
-      throw new Fail(`Duration must be between 1 minute and ${Math.floor(elapsedMinutes)} minutes`);
-    endedAt = new Date(entry.startedAt.getTime() + confirmedMinutes * 60_000);
-  }
-  await tx.timeEntry.update({ where: { id: entry.id }, data: { endedAt } });
-}
-
-async function runTimerAction(
+async function timerAction(
   name: string,
-  fn: (tx: Tx, now: Date) => Promise<{ pausedModule?: string }>,
+  fn: (tx: Tx, now: Date) => Promise<{ pausedMessage?: string }>,
 ): Promise<TimerResult> {
-  try {
-    const result = await prisma.$transaction(async (tx) => {
-      await lock(tx);
-      return fn(tx, new Date());
-    });
-    refreshAll();
-    return { ok: true, ...result };
-  } catch (e) {
-    if (e instanceof Confirm) return { ok: false, confirm: e.confirm };
-    if (e instanceof Fail) return { ok: false, error: e.message };
-    logError(name, e);
-    return { ok: false, error: GENERIC_ERROR };
-  }
+  const result = await runLocked(name, fn);
+  if (result.ok) refreshAll();
+  return result;
 }
 
-const openEntrySelect = {
-  id: true,
-  startedAt: true,
-  moduleId: true,
-  module: { select: { name: true } },
-} as const;
-
 /**
- * Start / Resume. Only one timer may run app-wide: a timer running on another
- * module is paused first. Clears finishedAt (reopens a finished module).
+ * Start / Resume the TESTING timer of a module. Only one timer may run
+ * app-wide: any other open entry (testing or bug reporting) is paused first.
+ * Clears finishedAt (reopens a finished module).
  */
 export async function startTimer(moduleId: unknown, opts: TimerOptions = {}): Promise<TimerResult> {
   if (!isId(moduleId)) return { ok: false, error: MODULE_NOT_FOUND };
-  return runTimerAction("startTimer", async (tx, now) => {
+  return timerAction("startTimer", async (tx, now) => {
     const mod = await tx.module.findUnique({ where: { id: moduleId }, select: { id: true } });
     if (!mod) throw new Fail(MODULE_NOT_FOUND);
 
-    const open = await tx.timeEntry.findFirst({ where: { endedAt: null }, select: openEntrySelect });
-    if (open?.moduleId === moduleId) return {}; // already running
+    const open = await findOpenEntry(tx);
+    if (open?.moduleId === moduleId && open.kind === "TESTING") return {}; // already running
 
-    let pausedModule: string | undefined;
+    let paused: string | undefined;
     if (open) {
-      await closeEntry(tx, { ...open, moduleName: open.module.name }, now, "previous", opts?.confirmedMinutes);
-      pausedModule = open.module.name;
+      await closeEntry(tx, open, now, "previous", opts?.confirmedMinutes);
+      paused = pausedMessage(open);
     }
     await tx.module.update({ where: { id: moduleId }, data: { finishedAt: null } });
     await tx.timeEntry.create({ data: { moduleId, kind: "TESTING", startedAt: now } });
-    return { pausedModule };
+    return { pausedMessage: paused };
   });
 }
 
 export async function pauseTimer(moduleId: unknown, opts: TimerOptions = {}): Promise<TimerResult> {
   if (!isId(moduleId)) return { ok: false, error: MODULE_NOT_FOUND };
-  return runTimerAction("pauseTimer", async (tx, now) => {
-    const open = await tx.timeEntry.findFirst({
-      where: { moduleId, endedAt: null },
-      select: openEntrySelect,
-    });
+  return timerAction("pauseTimer", async (tx, now) => {
+    const open = await findOpenEntry(tx, { moduleId, kind: "TESTING" });
     if (!open) throw new Fail("The timer is not running for this module");
-    await closeEntry(tx, { ...open, moduleName: open.module.name }, now, "current", opts?.confirmedMinutes);
+    await closeEntry(tx, open, now, "current", opts?.confirmedMinutes);
     return {};
   });
 }
 
-/** Closes any open entry and marks the module finished. */
+/** Closes the open TESTING entry of the module and marks it finished. */
 export async function finishModule(moduleId: unknown, opts: TimerOptions = {}): Promise<TimerResult> {
   if (!isId(moduleId)) return { ok: false, error: MODULE_NOT_FOUND };
-  return runTimerAction("finishModule", async (tx, now) => {
+  return timerAction("finishModule", async (tx, now) => {
     const mod = await tx.module.findUnique({
       where: { id: moduleId },
       select: { _count: { select: { checklistItems: { where: { status: "NOT_RUN" } } } } },
@@ -223,11 +163,8 @@ export async function finishModule(moduleId: unknown, opts: TimerOptions = {}): 
     const notRun = mod._count.checklistItems;
     if (notRun > 0 && !opts?.confirmNotRun) throw new Confirm({ kind: "notRun", count: notRun });
 
-    const open = await tx.timeEntry.findFirst({
-      where: { moduleId, endedAt: null },
-      select: openEntrySelect,
-    });
-    if (open) await closeEntry(tx, { ...open, moduleName: open.module.name }, now, "current", opts?.confirmedMinutes);
+    const open = await findOpenEntry(tx, { moduleId, kind: "TESTING" });
+    if (open) await closeEntry(tx, open, now, "current", opts?.confirmedMinutes);
     await tx.module.update({ where: { id: moduleId }, data: { finishedAt: now } });
     return {};
   });

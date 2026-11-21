@@ -45,7 +45,7 @@ export default function TimerControls({
     startTransition(async () => {
       const res = await CALLS[action](moduleId, opts);
       if (res.ok) {
-        if (res.pausedModule) toast.success(`Paused timer for module ${res.pausedModule}`);
+        if (res.pausedMessage) toast.success(res.pausedMessage);
         const done =
           action === "start"
             ? state === "finished"

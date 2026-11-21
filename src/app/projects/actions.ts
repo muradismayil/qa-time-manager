@@ -152,6 +152,7 @@ export async function createNewVersion(
             os: v.data.os,
             browser: v.data.browser,
             device: v.data.device,
+            appUrl: v.data.appUrl,
             deadline: toDbDate(v.data.deadline),
             timeBudgetMinutes: v.data.timeBudgetMinutes,
             bugReservePercent: source.bugReservePercent,
