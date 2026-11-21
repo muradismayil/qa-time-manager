@@ -179,6 +179,10 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   (`SEVERITY_DEFINITIONS`, `severityDefinitionsText()`); do not reword it.
 - Phase 6 (bug reports) MUST use the same text via `severityDefinitionsText()`
   (pass a different intro line if needed, e.g. "how serious this defect is").
+- The Functional prompt has Login calibration examples right after the
+  definitions: most validation / error-message checks are AVERAGE; MAJOR only
+  when a part of the functionality cannot be used; CRITICAL only when the
+  main flow is blocked.
 - GUI guidance: obvious serious UI defects → AVERAGE, small visual → MINOR,
   suggestions → ENHANCEMENT; MAJOR/CRITICAL only if the UI blocks the page.
 

@@ -22,6 +22,15 @@ const END = "<<<DESCRIPTION_END>>>";
 // Severity text = the company's corporate Jira scale (shared with Phase 6).
 const SEVERITY_DEFINITIONS = severityDefinitionsText();
 
+// TECHNIQUE: calibration examples (few-shot for severity) — Functional only.
+const SEVERITY_CALIBRATION_FUNCTIONAL = `Calibration examples (Login):
+- Valid credentials do not log the user in → CRITICAL (the application cannot be used further).
+- Login works, but 'Forgot password' link leads to an error page → MAJOR (one part of the functionality is blocked).
+- Empty password is rejected, but no error message is shown → AVERAGE (the function works abnormally, testing continues).
+- Error message has a typo or wrong wording → MINOR.
+- Suggest showing a 'show password' icon → ENHANCEMENT.
+Most validation and error-message checks are AVERAGE. Use MAJOR only when a part of the functionality cannot be used, and CRITICAL only when the main flow is blocked.`;
+
 // TECHNIQUE: clear rules — what counts as ONE checklist item.
 const ONE_CHECK_RULE = `1. One verification per item: each item has exactly one expected result. The action itself may contain several steps (e.g. "Enter a valid email and password and click Login" is ONE check).`;
 
@@ -71,12 +80,13 @@ ${ONE_CHECK_RULE}
 6. Put the most important checks first. Choose the severity by how serious the defect would be if this check fails, using the definitions below.`,
 
   SEVERITY_DEFINITIONS,
+  SEVERITY_CALIBRATION_FUNCTIONAL,
   CATEGORY_DEFINITIONS,
   `For a functional checklist prefer POSITIVE, NEGATIVE, BOUNDARY, EDGE, SECURITY and PERFORMANCE. Use UI only if behaviour depends on a visible element.`,
 
   // TECHNIQUE: one good and one bad example (few-shot with reasons)
   `Example of a GOOD item:
-{"text":"Submit the login form with a password one character shorter than the minimum length","expectedResult":"The form is not submitted and a message explains the minimum password length","severity":"MAJOR","category":"BOUNDARY"}
+{"text":"Submit the login form with a password one character shorter than the minimum length","expectedResult":"The form is not submitted and a message explains the minimum password length","severity":"AVERAGE","category":"BOUNDARY"}
 Example of a BAD item (do not write like this):
 {"text":"Check that login and registration work correctly","expectedResult":"Everything works","severity":"CRITICAL","category":"POSITIVE"}
 Why it is bad: it checks two different features, has no single verifiable expected result, is not a concrete action and the expected result is vague.`,
