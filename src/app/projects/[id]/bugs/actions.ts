@@ -9,6 +9,7 @@ import { AI_UNAVAILABLE_MESSAGE } from "@/lib/ai/config";
 import { environmentSummary } from "@/lib/projects/format";
 import { environmentSnapshot } from "@/lib/bugs/format";
 import { failingRules, validateDraft } from "@/lib/bugs/validation";
+import { bugDescriptionText, bugSummaryText } from "@/lib/bugs/export";
 import { duplicatesFor } from "@/lib/bugs/queries";
 import type { DuplicateMatch } from "@/lib/bugs/similarity";
 import {
@@ -273,4 +274,65 @@ export async function stopBugTimer(reportId: unknown, opts: TimerOptions = {}): 
   });
   if (result.ok) refreshAll();
   return result;
+}
+
+// ---------- Jira export (Phase 7) ----------
+
+export type BugCopyResult =
+  | { ok: true; summary: string; description: string; status: "DRAFT" | "READY" | "REPORTED"; number: number }
+  | { ok: false; error: string };
+
+/** Copy text built from the SAVED report (never from client data). */
+export async function getBugCopyText(reportId: unknown): Promise<BugCopyResult> {
+  if (!isId(reportId)) return { ok: false, error: REPORT_NOT_FOUND };
+  try {
+    const r = await prisma.bugReport.findUnique({
+      where: { id: reportId },
+      select: {
+        number: true,
+        status: true,
+        environment: true,
+        summary: true,
+        preconditions: true,
+        steps: true,
+        actual: true,
+        expected: true,
+        additionalInfo: true,
+        severity: true,
+      },
+    });
+    if (!r) return { ok: false, error: REPORT_NOT_FOUND };
+    return {
+      ok: true,
+      summary: bugSummaryText(r),
+      description: bugDescriptionText(r),
+      status: r.status,
+      number: r.number,
+    };
+  } catch (e) {
+    logError("getBugCopyText", e);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+}
+
+/** Ready → Reported to Jira, using the stored data and the existing rules. */
+export async function markBugReported(reportId: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isId(reportId)) return { ok: false, error: REPORT_NOT_FOUND };
+  try {
+    const r = await prisma.bugReport.findUnique({
+      where: { id: reportId },
+      select: { status: true, summary: true, steps: true, actual: true, expected: true },
+    });
+    if (!r) return { ok: false, error: REPORT_NOT_FOUND };
+    if (r.status === "REPORTED") return { ok: true };
+    if (r.status !== "READY") return { ok: false, error: "Mark the report as Ready before reporting it to Jira" };
+    const failing = failingRules(r);
+    if (failing.length) return { ok: false, error: `Cannot be Reported: ${failing[0]}` };
+    await prisma.bugReport.update({ where: { id: reportId }, data: { status: "REPORTED" } });
+    refreshAll();
+    return { ok: true };
+  } catch (e) {
+    logError("markBugReported", e);
+    return { ok: false, error: GENERIC_ERROR };
+  }
 }

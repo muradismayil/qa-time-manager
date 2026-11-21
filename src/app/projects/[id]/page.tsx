@@ -75,6 +75,9 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
             <Link href={`/projects/${p.id}/bugs`} className={buttonClass.secondary}>
               Bug reports ({bugCount})
             </Link>
+            <a href={`/api/projects/${p.id}/export/results`} download className={buttonClass.secondary}>
+              Export test results CSV
+            </a>
             <Link href={`/projects/${p.id}/edit`} className={buttonClass.secondary}>
               Edit
             </Link>

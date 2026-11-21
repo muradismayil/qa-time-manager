@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SEVERITIES, SEVERITY_BADGE, SEVERITY_LABELS, type SeverityValue } from "@/lib/checklist/constants";
 import { BUG_STATUSES, BUG_STATUS_BADGE, BUG_STATUS_LABELS, bugKey, type BugStatusValue } from "@/lib/bugs/format";
 import type { BugListItem } from "@/lib/bugs/queries";
+import CopyButtons from "./CopyButtons";
 
 const sevRank = (s: SeverityValue) => SEVERITIES.indexOf(s);
 
@@ -38,6 +39,12 @@ export default function BugList({ projectId, bugs }: { projectId: string; bugs: 
       active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
     }`;
   const hasFilters = status.length > 0 || severity.length > 0 || !!moduleId;
+  // The server applies the same filters again (never trusts client rows).
+  const exportParams = new URLSearchParams();
+  if (status.length) exportParams.set("status", status.join(","));
+  if (severity.length) exportParams.set("severity", severity.join(","));
+  if (moduleId) exportParams.set("module", moduleId);
+  const exportHref = `/api/projects/${projectId}/export/bugs${exportParams.size ? `?${exportParams}` : ""}`;
 
   if (bugs.length === 0)
     return (
@@ -74,6 +81,13 @@ export default function BugList({ projectId, bugs }: { projectId: string; bugs: 
             </option>
           ))}
         </select>
+        <a
+          href={exportHref}
+          download
+          className="ml-auto rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Export CSV ({visible.length} shown)
+        </a>
         {hasFilters && (
           <button
             type="button"
@@ -103,6 +117,7 @@ export default function BugList({ projectId, bugs }: { projectId: string; bugs: 
                 <th className="px-4 py-3 font-medium">Module</th>
                 <th className="px-4 py-3 font-medium">Severity</th>
                 <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Jira</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -124,6 +139,9 @@ export default function BugList({ projectId, bugs }: { projectId: string; bugs: 
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${BUG_STATUS_BADGE[b.status]}`}>{BUG_STATUS_LABELS[b.status]}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <CopyButtons reportId={b.id} />
                   </td>
                 </tr>
               ))}

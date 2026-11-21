@@ -206,6 +206,39 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - Testing timer actions only touch TESTING entries of the module
   (`findOpenEntry(tx, { moduleId, kind: "TESTING" })`).
 
+- **Phase 7 — done.** Export + Dashboard:
+  - Jira copy buttons (`CopyButtons`) in the bug editor and bug list rows;
+    after copying a Ready report: "Mark as Reported to Jira?" (`markBugReported`).
+  - CSV route handlers: `GET /api/projects/[id]/export/bugs` (list filters
+    via query string) and `GET /api/projects/[id]/export/results`.
+  - `/dashboard`: project selector, KPI tiles, 4 SVG charts, insights,
+    version comparison (`src/lib/dashboard/`, `src/components/dashboard/`).
+
+## Export / Dashboard rules (Phase 7)
+
+- Copy summary = summary only. Copy description = `bugDescriptionText()`
+  (`src/lib/bugs/export.ts`): "Environment:" + snapshot lines,
+  "Preconditions: …" (if present), "Steps to Reproduce:" + numbered steps,
+  "Actual Result: …", "Expected Result: …", "Additional Information: …"
+  (if present), "Severity: …". Built on the server from SAVED data
+  (`getBugCopyText`); the editor warns when unsaved edits exist.
+- Clipboard: ClipboardItem(promise) → writeText → execCommand fallback.
+- CSV (`src/lib/csv.ts`): RFC 4180, CRLF, UTF-8 BOM, quotes doubled, cells
+  starting with = + - @ TAB CR prefixed with ' (formula-injection guard).
+  File name `<project-slug>-v<version>-<bugs|test-results>-<YYYY-MM-DD>.csv`.
+  Bugs CSV re-applies filters on the server (invalid values ignored), order
+  = severity then number. Route handlers read only DB data.
+- KPIs: executed % = (items − Not run) / items; pass rate = Pass / executed;
+  testing/bug time from `getProjectTime()` (same as project page);
+  avg time per bug report = BUG_REPORTING minutes of reports with tracked
+  time ÷ number of those reports.
+- Dashboard default project = most recently updated (`Project.updatedAt`);
+  `?project=<id>` selects another. Versions sorted with `compareVersions`.
+- Charts are hand-written SVG server components (`charts.tsx`): bars ≤ 24px,
+  rounded data end, hairline grid, value labels, native `<title>` tooltips,
+  "Data table" per chart, empty states. Colors in `src/lib/dashboard/colors.ts`
+  (validated with the dataviz palette script).
+
 ## Time rules (Phase 5)
 
 - Severity weights (`src/lib/planner/config.ts`): Critical 5, Major 4,
@@ -322,7 +355,11 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - `src/lib/bugs/` — `format.ts`, `validation.ts` (Ready rules), `similarity.ts`, `queries.ts`
 - `src/app/projects/[id]/bugs/` — `page.tsx` (list), `[bugId]/page.tsx` (editor), `actions.ts`
 - `src/app/api/bug-timer/stop/route.ts` — beacon stop for the bug timer
-- `src/components/bugs/` — `BugList`, `BatchGenerate`, `BugEditor`, `parts.tsx`
+- `src/lib/bugs/export.ts`, `src/lib/csv.ts` — Jira copy text, CSV helpers
+- `src/app/api/projects/[id]/export/{bugs,results}/route.ts` — CSV downloads
+- `src/lib/dashboard/` — `queries.ts` (server-only), `colors.ts`
+- `src/components/dashboard/` — `charts.tsx` (SVG), `ProjectSelect`
+- `src/components/bugs/` — `BugList`, `BatchGenerate`, `BugEditor`, `CopyButtons`, `parts.tsx`
   (StepsEditor, ReadyChecklist, DuplicateWarning, SeveritySuggestion)
 - `src/components/time/` — `TimeOverview`, `PlannerPanel`, `TimerControls`,
   `LongEntryDialog`, `PlanVsActual`, `RunningTimerBadge`, `RunningTimerSlot`, `useServerNow`
@@ -332,7 +369,7 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - `src/app/projects/[id]/modules/[moduleId]/{functional,gui}/page.tsx`
 - New dynamic routes need `npx next typegen` (or `npm run dev`) before `tsc`
   knows their `PageProps` types.
-- `src/app/dashboard/page.tsx` — Dashboard (placeholder)
+- `src/app/dashboard/page.tsx` — Dashboard
 - `src/app/api/health/route.ts` — DB connection check
 - `src/components/Sidebar.tsx` — client component, highlights active link
 - `src/lib/prisma.ts` — shared Prisma client (server-only, hot-reload safe)

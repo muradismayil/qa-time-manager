@@ -22,6 +22,7 @@ import { SUMMARY_MAX, TEXT_MAX, readyRuleResults } from "@/lib/bugs/validation";
 import type { BugEditorData } from "@/lib/bugs/queries";
 import type { DuplicateMatch } from "@/lib/bugs/similarity";
 import { DuplicateWarning, ReadyChecklist, SeveritySuggestion, StepsEditor } from "./parts";
+import CopyButtons from "./CopyButtons";
 
 type Fields = BugEditorData["fields"];
 type LongPending = { minutes: number; label: string; previous: boolean; retry: (confirmedMinutes: number) => void };
@@ -231,6 +232,9 @@ export default function BugEditor({
                 <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Bug reporting time running
               </span>
             )}
+          </div>
+          <div className="mt-2">
+            <CopyButtons reportId={data.id} dirty={dirty} onReported={() => setStatus("REPORTED")} />
           </div>
           <p className="mt-1 text-sm text-slate-500">
             {data.item.moduleName} · Failed check:{" "}
