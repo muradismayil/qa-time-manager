@@ -1,0 +1,187 @@
+// QA Time Manager — data model for the full spec (see CLAUDE.md).
+// Durations are stored in minutes.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Enums ----------
+
+enum ProjectType {
+  WEB
+  MOBILE
+}
+
+// Declaration order = sort order in Postgres (Critical first).
+enum Severity {
+  CRITICAL
+  MAJOR
+  AVERAGE
+  MINOR
+  ENHANCEMENT
+}
+
+enum Category {
+  POSITIVE
+  NEGATIVE
+  BOUNDARY
+  EDGE
+  UI
+  USABILITY
+  COMPATIBILITY
+  PERFORMANCE
+  SECURITY
+  OTHER
+}
+
+enum ItemStatus {
+  NOT_RUN
+  PASS
+  FAIL
+  BLOCKED
+  SKIPPED
+}
+
+enum ChecklistType {
+  FUNCTIONAL
+  GUI
+}
+
+enum BugStatus {
+  DRAFT
+  READY
+  REPORTED
+}
+
+enum TimeEntryKind {
+  TESTING
+  BUG_REPORTING
+}
+
+// ---------- Models ----------
+
+model Project {
+  id      String      @id @default(cuid())
+  name    String
+  type    ProjectType
+  version String
+
+  // Environment. Web: os + browser. Mobile: device + os.
+  os      String
+  browser String?
+  device  String?
+
+  deadline          DateTime @db.Date
+  timeBudgetMinutes Int
+  // Share of the time budget reserved for bug reporting (time planner).
+  bugReservePercent Int      @default(20)
+
+  // Version lineage: the project version this one was copied from.
+  previousVersionId String?
+  previousVersion   Project?  @relation("ProjectVersions", fields: [previousVersionId], references: [id], onDelete: SetNull)
+  nextVersions      Project[] @relation("ProjectVersions")
+
+  modules Module[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([name, version])
+}
+
+model Module {
+  id        String  @id @default(cuid())
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  name                  String
+  // Each checklist page has its own description (used for AI generation).
+  functionalDescription String?
+  guiDescription        String?
+  position              Int     @default(0)
+
+  // Time planning / tracking.
+  plannedMinutes Int?
+  finishedAt     DateTime?
+
+  checklistItems ChecklistItem[]
+  timeEntries    TimeEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, name])
+}
+
+model ChecklistItem {
+  id       String @id @default(cuid())
+  moduleId String
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  checklistType  ChecklistType
+  text           String
+  expectedResult String?
+  severity       Severity      @default(AVERAGE)
+  category       Category
+  status         ItemStatus    @default(NOT_RUN)
+  // Required (app-level) when status is BLOCKED or SKIPPED.
+  comment        String?
+  // Required (app-level) when status is FAIL.
+  actualResult   String?
+  position       Int           @default(0)
+
+  // At most one bug report per item.
+  bugReport BugReport?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([moduleId, checklistType])
+}
+
+model TimeEntry {
+  id       String @id @default(cuid())
+  moduleId String
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  kind      TimeEntryKind @default(TESTING)
+  startedAt DateTime
+  // Null while the timer is running.
+  endedAt   DateTime?
+
+  // Set for BUG_REPORTING entries (average time per bug report).
+  bugReportId String?
+  bugReport   BugReport? @relation(fields: [bugReportId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([moduleId])
+}
+
+model BugReport {
+  id              String        @id @default(cuid())
+  // One-to-one: regenerating updates the existing report.
+  checklistItemId String        @unique
+  checklistItem   ChecklistItem @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
+
+  environment String
+  summary     String // "Where – What – When"
+  steps       String
+  expected    String
+  actual      String
+  severity    Severity
+  status      BugStatus @default(DRAFT)
+
+  timeEntries TimeEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}

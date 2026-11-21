@@ -27,7 +27,8 @@ without planning.
 
 See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 
-- `DATABASE_URL` — Neon PostgreSQL connection string
+- `DATABASE_URL` — Neon **pooled** connection; used by the app at runtime
+- `DIRECT_URL` — Neon **direct** connection; used by the Prisma CLI (migrations)
 - `GEMINI_API_KEY` — Google Gemini (primary AI)
 - `GROQ_API_KEY` — Groq (fallback AI)
 
@@ -70,12 +71,44 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 7. Export + Dashboard
 8. Deployment to Vercel
 
+## Business rules (data model)
+
+- Project `name + version` is unique.
+- Cascade delete: Project → Module → ChecklistItem → BugReport; Module → TimeEntry.
+- **One failed checklist item has at most one bug report**
+  (`BugReport.checklistItemId` is `@unique`). Regenerating a bug report
+  UPDATES the existing report instead of creating a new one.
+- Blocked/Skipped items require `comment`; Fail requires `actualResult`
+  (validated in the app, not the DB).
+- Each module has separate `functionalDescription` and `guiDescription`
+  (one per checklist page, used for AI generation).
+- Severity enum order = sort order (`ORDER BY severity` → Critical first).
+- Durations are stored in minutes; time tracking uses `TimeEntry` rows
+  (`endedAt = null` while running, `kind` TESTING / BUG_REPORTING).
+
+## Database / Prisma 7 notes
+
+- Prisma **7.10.1** (pinned; do not upgrade to the 8.x RC). Config in
+  `prisma.config.ts` (loads `.env` via `dotenv/config`; CLI uses `DIRECT_URL`).
+- Schema: `prisma/schema.prisma`; migrations: `prisma/migrations/`.
+- Client is generated to `src/generated/prisma` (git-ignored). Always import
+  from `@/lib/prisma` (exports `prisma` + all generated types/enums), never
+  create another `PrismaClient`.
+- Runtime uses the `@prisma/adapter-pg` driver adapter with the pooled `DATABASE_URL`.
+- `prisma migrate dev` does NOT run generate in v7. After schema changes:
+  `npm run db:migrate -- --name <name>` then `npm run db:generate`.
+  `postinstall` runs `prisma generate`.
+- Never print or log the values of `DATABASE_URL` / `DIRECT_URL`.
+
 ## Current status
 
 - **Phase 0 — done.** Next.js 16 (App Router, `src/` dir, `@/*` alias),
-  Tailwind CSS 4, sidebar layout (`src/components/Sidebar.tsx`), placeholder
-  pages `/projects` and `/dashboard`; `/` redirects to `/projects`.
-  No Prisma, database or AI code yet.
+  Tailwind CSS 4, sidebar layout, placeholder pages `/projects` and
+  `/dashboard`; `/` redirects to `/projects`.
+- **Phase 1 — done.** Prisma 7 + Neon, full data model (Project, Module,
+  ChecklistItem, TimeEntry, BugReport + enums), `init` migration applied,
+  shared client `src/lib/prisma.ts`, `GET /api/health` → `{"db":"ok"}`.
+  No project UI and no AI code yet.
 
 ## Project structure
 
@@ -83,4 +116,7 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - `src/app/page.tsx` — redirects to `/projects`
 - `src/app/projects/page.tsx` — Projects (placeholder)
 - `src/app/dashboard/page.tsx` — Dashboard (placeholder)
+- `src/app/api/health/route.ts` — DB connection check
 - `src/components/Sidebar.tsx` — client component, highlights active link
+- `src/lib/prisma.ts` — shared Prisma client (server-only, hot-reload safe)
+- `prisma/schema.prisma`, `prisma/migrations/`, `prisma.config.ts`
