@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { getChecklistPage } from "@/lib/checklist/queries";
+import { connection } from "next/server";
+import { getChecklistPage, getModuleTime } from "@/lib/checklist/queries";
+import TimerControls from "@/components/time/TimerControls";
+import PlanVsActual from "@/components/time/PlanVsActual";
 import {
   CHECKLIST_TYPES,
   TYPE_LABELS,
@@ -25,9 +28,12 @@ export default function ChecklistScreen({ params, type }: { params: Params; type
 }
 
 async function ChecklistContent({ params, type }: { params: Params; type: ChecklistTypeValue }) {
+  await connection();
   const { id, moduleId } = await params;
   const data = await getChecklistPage(id, moduleId, type);
   if (!data) notFound();
+  const time = await getModuleTime(moduleId);
+  const serverNow = new Date().toISOString();
 
   const { project, module, description, items } = data;
   const base = `/projects/${project.id}/modules/${module.id}`;
@@ -67,6 +73,14 @@ async function ChecklistContent({ params, type }: { params: Params; type: Checkl
           ))}
         </div>
       </div>
+
+      {time && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5">
+          <span className="text-xs font-medium tracking-wide text-slate-500 uppercase">Module timer</span>
+          <TimerControls moduleId={module.id} moduleName={module.name} state={time.state} />
+          <PlanVsActual time={time} serverNow={serverNow} />
+        </div>
+      )}
 
       <DescriptionEditor key={`${module.id}-${type}`} moduleId={module.id} type={type} saved={description} />
       <ChecklistView moduleId={module.id} type={type} items={items} />

@@ -41,7 +41,7 @@ function ActiveNavLinks() {
   return <NavLinks pathname={usePathname()} />;
 }
 
-export default function Sidebar() {
+export default function Sidebar({ timer }: { timer?: React.ReactNode }) {
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-slate-900 text-slate-100">
       <div className="px-5 py-5">
@@ -52,6 +52,7 @@ export default function Sidebar() {
       <Suspense fallback={<NavLinks pathname={null} />}>
         <ActiveNavLinks />
       </Suspense>
+      {timer}
     </aside>
   );
 }

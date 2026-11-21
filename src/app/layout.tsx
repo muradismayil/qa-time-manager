@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Sidebar from "@/components/Sidebar";
 import { ToastProvider } from "@/components/ToastProvider";
+import RunningTimerSlot from "@/components/time/RunningTimerSlot";
+import { Suspense } from "react";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -28,7 +30,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full">
         <ToastProvider>
-          <Sidebar />
+          <Sidebar
+            timer={
+              <Suspense fallback={null}>
+                <RunningTimerSlot />
+              </Suspense>
+            }
+          />
           <main className="flex-1 overflow-x-auto p-8">{children}</main>
         </ToastProvider>
       </body>

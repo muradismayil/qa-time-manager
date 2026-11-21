@@ -13,10 +13,14 @@ import {
 } from "@/app/projects/[id]/modules/actions";
 import { MODULE_NAME_MAX, validateModuleName } from "@/lib/checklist/validation";
 import type { ModuleWithStats } from "@/lib/checklist/queries";
+import { setPlannedMinutes } from "@/app/projects/[id]/time-actions";
+import { formatMinutes } from "@/lib/planner/plan";
+import TimerControls from "@/components/time/TimerControls";
+import PlanVsActual from "@/components/time/PlanVsActual";
 
-type Props = { projectId: string; modules: ModuleWithStats[] };
+type Props = { projectId: string; modules: ModuleWithStats[]; serverNow: string };
 
-export default function ModuleList({ projectId, modules }: Props) {
+export default function ModuleList({ projectId, modules, serverNow }: Props) {
   const toast = useToast();
   const [newName, setNewName] = useState("");
   const [addError, setAddError] = useState<string>();
@@ -72,6 +76,7 @@ export default function ModuleList({ projectId, modules }: Props) {
               module={m}
               isFirst={i === 0}
               isLast={i === modules.length - 1}
+              serverNow={serverNow}
             />
           ))}
         </ul>
@@ -97,16 +102,84 @@ function ProgressCell({ label, executed, total }: { label: string; executed: num
   );
 }
 
+/** Inline editor for a module's planned time (h + m). */
+function PlannedEditor({ moduleId, planned }: { moduleId: string; planned: number | null }) {
+  const [open, setOpen] = useState(false);
+  const [hours, setHours] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [error, setError] = useState<string>();
+  const [busy, startTransition] = useTransition();
+  const toast = useToast();
+
+  function openEditor() {
+    setHours(planned === null ? "" : String(Math.floor(planned / 60)));
+    setMinutes(planned === null ? "" : String(planned % 60));
+    setError(undefined);
+    setOpen(true);
+  }
+
+  function save(value: { hours: string; minutes: string } | null) {
+    startTransition(async () => {
+      const res = await setPlannedMinutes(moduleId, value);
+      if (res.ok) {
+        toast.success(res.plannedMinutes === null ? "Planned time cleared" : `Planned time set to ${formatMinutes(res.plannedMinutes)}`);
+        setOpen(false);
+      } else {
+        setError(res.error);
+        toast.error(res.error ?? "Could not save the planned time");
+      }
+    });
+  }
+
+  if (!open)
+    return (
+      <button type="button" className="text-xs text-slate-500 underline hover:text-slate-900" onClick={openEditor}>
+        {planned === null ? "Set planned time" : "Edit planned time"}
+      </button>
+    );
+
+  const small = "w-14 rounded-md border border-slate-300 px-2 py-1 text-xs";
+  return (
+    <form
+      noValidate
+      className="flex flex-wrap items-center gap-1.5 text-xs"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save({ hours, minutes });
+      }}
+    >
+      <input aria-label="Planned hours" inputMode="numeric" className={small} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="0" autoFocus />
+      h
+      <input aria-label="Planned minutes" inputMode="numeric" className={small} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="0" />
+      m
+      <button type="submit" className="rounded-md bg-slate-900 px-2 py-1 font-medium text-white disabled:opacity-50" disabled={busy}>
+        Save
+      </button>
+      {planned !== null && (
+        <button type="button" className="underline" disabled={busy} onClick={() => save(null)}>
+          Clear
+        </button>
+      )}
+      <button type="button" className="underline" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+      {error && <span className="w-full text-red-600">{error}</span>}
+    </form>
+  );
+}
+
 function ModuleRow({
   projectId,
   module: m,
   isFirst,
   isLast,
+  serverNow,
 }: {
   projectId: string;
   module: ModuleWithStats;
   isFirst: boolean;
   isLast: boolean;
+  serverNow: string;
 }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
@@ -225,6 +298,13 @@ function ModuleRow({
         <button type="button" className="text-red-600 hover:text-red-800" onClick={() => setConfirmDelete(true)}>
           Delete
         </button>
+      </div>
+
+      {/* Time tracking line */}
+      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 border-t border-dashed border-slate-100 pt-2 pl-9">
+        <TimerControls moduleId={m.id} moduleName={m.name} state={m.time.state} />
+        <PlanVsActual time={m.time} serverNow={serverNow} />
+        <PlannedEditor moduleId={m.id} planned={m.time.plannedMinutes} />
       </div>
 
       <ConfirmDialog

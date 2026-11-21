@@ -145,6 +145,47 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   - Server actions `generateChecklist` / `addGeneratedItems` in
     `src/app/projects/[id]/modules/actions.ts`; rate limit 5/min per IP.
 
+- **Phase 5 — done.** Time planner + tracking:
+  - Project page: `TimeOverview` card, `PlannerPanel` (Calculate plan →
+    preview → Apply plan; Re-plan mode; suggested testing order), module
+    rows with `TimerControls`, planned-vs-actual chip, planned-time editor.
+  - Checklist pages: module timer bar. Sidebar: live running-timer badge
+    (`RunningTimerSlot` in the root layout, inside `<Suspense>`).
+  - Logic: `src/lib/planner/plan.ts` (pure), queries
+    `src/lib/planner/queries.ts`, actions `src/app/projects/[id]/time-actions.ts`.
+  - `/` → `/projects` redirect lives in `next.config.ts` (`redirects()`).
+
+## Time rules (Phase 5)
+
+- Severity weights (`src/lib/planner/config.ts`): Critical 5, Major 4,
+  Average 3, Minor 2, Enhancement 1.
+- Bug reserve = round(budget × % / 100); testing time = budget − reserve.
+- Plan split: largest remainder method in 5-minute units; leftover minutes
+  (testing time % 5) go to the heaviest module, so the total is exact.
+  Modules without items get 0 + warning.
+- Re-plan mode (any time spent or any module finished): finished modules
+  plan = spent; remaining = testing − all spent; split across unfinished
+  modules by weight of NOT RUN items; new plan = spent + share. Remaining
+  ≤ 0 → "Testing time is used up — X over budget", plans unchanged.
+- Apply plan recomputes on the server (client numbers never trusted).
+- Timers: TimeEntry kind TESTING. Only ONE open entry app-wide; every timer
+  action runs in a transaction with `pg_advisory_xact_lock`. Starting a
+  module pauses the running one ("Paused timer for module X").
+- Resume of a finished module clears `finishedAt`. Finish asks to confirm
+  when Not run items remain, and closes any open entry.
+- Entries > 3 h ask "Did you really work Xh Ym?" (pause/finish/auto-pause);
+  confirmed duration must be 1..elapsed minutes.
+- Planned vs actual: green < 80 %, yellow 80–100 %, red > 100 %; null plan
+  → "Not planned".
+- Days until deadline use UTC dates. Bug reporting time (BUG_REPORTING)
+  arrives in Phase 6 (overview shows reserve with 0 spent).
+- Live counters: `useServerNow(serverNow)` — first render uses the server
+  time (no hydration mismatch), then ticks with clock-offset correction.
+  Never call `Date.now()` during render; in server components create
+  `new Date()` only after `await connection()` or a DB read.
+- Dev-only quirk: in `next dev` the sidebar timer badge can appear several
+  seconds late (streamed content revealed late); production shows it in ~1–2 s.
+
 ## AI notes (Phase 4)
 
 - All AI code is server-only in `src/lib/ai/` (`import "server-only"`):
@@ -210,7 +251,6 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 ## Project structure
 
 - `src/app/layout.tsx` — root layout (sidebar + main content area)
-- `src/app/page.tsx` — redirects to `/projects`
 - `src/app/projects/page.tsx` — project list
 - `src/app/projects/new/page.tsx`, `[id]/page.tsx`, `[id]/edit/page.tsx`
 - `src/app/projects/actions.ts` — project Server Actions
@@ -223,6 +263,11 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   (incl. Generate button), `GeneratedPreview`, `ChecklistView`, `ItemRow`, `ItemFormDialog`
 - `src/lib/ai/` — AI config, prompts, schema, providers, generate (server-only)
 - `src/lib/rate-limit.ts` — in-memory rate limiter
+- `src/lib/planner/` — `config.ts` (weights), `plan.ts` (pure plan/order/progress),
+  `queries.ts` (server-only: project time, running timer)
+- `src/app/projects/[id]/time-actions.ts` — planner + timer Server Actions
+- `src/components/time/` — `TimeOverview`, `PlannerPanel`, `TimerControls`,
+  `LongEntryDialog`, `PlanVsActual`, `RunningTimerBadge`, `RunningTimerSlot`, `useServerNow`
 - `src/lib/checklist/` — `constants.ts` (enums, labels, colors, sorting),
   `validation.ts`, `queries.ts` (server-only)
 - `src/app/projects/[id]/modules/actions.ts` — module + checklist Server Actions

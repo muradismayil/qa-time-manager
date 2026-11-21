@@ -6,8 +6,11 @@ import DeleteProjectDialog from "@/components/projects/DeleteProjectDialog";
 import NewVersionDialog from "@/components/projects/NewVersionDialog";
 import { TypeBadge, buttonClass } from "@/components/ui";
 import { getProjectDetail } from "@/lib/projects/queries";
-import { getModulesWithStats } from "@/lib/checklist/queries";
+import { getProjectTime } from "@/lib/planner/queries";
 import ModuleList from "@/components/modules/ModuleList";
+import TimeOverview from "@/components/time/TimeOverview";
+import PlannerPanel from "@/components/time/PlannerPanel";
+import { connection } from "next/server";
 import { formatBudget, formatDate } from "@/lib/projects/format";
 import { suggestNextVersion } from "@/lib/projects/version";
 
@@ -36,12 +39,15 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
 }
 
 async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
   const { id } = await params;
   const p = await getProjectDetail(id);
   if (!p) notFound();
-  const modules = await getModulesWithStats(p.id);
+  const time = await getProjectTime(p.id);
+  if (!time) notFound();
+  const modules = time.modules;
 
-  const bugReserveMinutes = Math.round((p.timeBudgetMinutes * p.bugReservePercent) / 100);
+  const bugReserveMinutes = time.overview.bugReserveMinutes;
 
   return (
     <>
@@ -113,9 +119,17 @@ async function ProjectDetailView({ params }: { params: Promise<{ id: string }> }
         </dl>
       </header>
 
+      <TimeOverview overview={time.overview} />
+      <PlannerPanel
+        projectId={p.id}
+        testingMinutes={time.overview.testingMinutes}
+        plannedTotalMinutes={time.overview.plannedTotalMinutes}
+        order={time.order}
+      />
+
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Modules</h2>
-        <ModuleList projectId={p.id} modules={modules} />
+        <ModuleList projectId={p.id} modules={modules} serverNow={time.serverNow} />
       </section>
     </>
   );
