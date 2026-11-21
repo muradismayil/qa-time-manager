@@ -108,13 +108,42 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - **Phase 1 — done.** Prisma 7 + Neon, full data model (Project, Module,
   ChecklistItem, TimeEntry, BugReport + enums), `init` migration applied,
   shared client `src/lib/prisma.ts`, `GET /api/health` → `{"db":"ok"}`.
-  No project UI and no AI code yet.
+- **Phase 2 — done.** Projects CRUD + versioning:
+  - `/projects` list grouped by name (versions newest first, numeric compare),
+    `/projects/new`, `/projects/[id]` (detail + actions), `/projects/[id]/edit`.
+  - Server Actions in `src/app/projects/actions.ts`: create, update,
+    createNewVersion (one interactive transaction; copies modules + items,
+    resets status/comment/actualResult/plannedMinutes/finishedAt; no bug
+    reports or time entries), delete (DB cascade; copies keep, link set null).
+  - Validation shared by client + server in `src/lib/projects/validation.ts`;
+    server is the source of truth. Unique (name, version) via pre-check AND
+    catching Prisma `P2002` (verified the pg adapter maps it).
+  - Deadline "not in the past" only on create; server allows 1 day tolerance
+    (user's local date can be behind UTC). Copying a version keeps the
+    source deadline, budget and reserve.
+  - Toasts via `useToast()` (`src/components/ToastProvider.tsx`), dialogs via
+    native `<dialog>` (`src/components/Modal.tsx`).
+  No modules UI and no AI code yet.
+
+## Next.js 16 notes (Cache Components is ON)
+
+- Uncached DB reads in pages must be inside `<Suspense>`; `params` is a
+  Promise and awaiting it also needs to be inside `<Suspense>`.
+- `usePathname()` in a Client Component must be inside `<Suspense>` too.
+- `export const dynamic/runtime` are not allowed; use `await connection()`
+  in route handlers that must run per request.
+- After mutations call `revalidatePath("/projects", "layout")`.
 
 ## Project structure
 
 - `src/app/layout.tsx` — root layout (sidebar + main content area)
 - `src/app/page.tsx` — redirects to `/projects`
-- `src/app/projects/page.tsx` — Projects (placeholder)
+- `src/app/projects/page.tsx` — project list
+- `src/app/projects/new/page.tsx`, `[id]/page.tsx`, `[id]/edit/page.tsx`
+- `src/app/projects/actions.ts` — project Server Actions
+- `src/lib/projects/` — `validation.ts`, `version.ts`, `format.ts`, `queries.ts` (server-only)
+- `src/components/projects/` — `ProjectForm`, `NewVersionDialog`, `DeleteProjectDialog`
+- `src/components/ui.tsx` — Field, TypeBadge, button/input classes
 - `src/app/dashboard/page.tsx` — Dashboard (placeholder)
 - `src/app/api/health/route.ts` — DB connection check
 - `src/components/Sidebar.tsx` — client component, highlights active link
