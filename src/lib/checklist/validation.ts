@@ -21,6 +21,29 @@ export const ITEM_TEXT_MAX = 300;
 export const EXPECTED_MAX = 1000;
 export const ACTUAL_MAX = 2000;
 export const COMMENT_MAX = 200;
+/** AI generation needs a saved description of at least this many characters. */
+export const GENERATE_DESCRIPTION_MIN = 30;
+export const GENERATE_MAX_ITEMS = 25;
+
+/** A generated item shown in the preview (not saved yet). */
+export type GeneratedItemView = {
+  text: string;
+  expectedResult: string;
+  severity: SeverityValue;
+  category: CategoryValue;
+  /** Same text (case/punctuation/whitespace-insensitive) as an existing item. */
+  duplicate: boolean;
+};
+
+/** Why generation is not possible for this saved description, or null. */
+export function generateBlockReason(savedDescription: string): string | null {
+  const len = savedDescription.trim().length;
+  if (len === 0) return "Write and save a description first";
+  if (len < GENERATE_DESCRIPTION_MIN)
+    return `Description needs at least ${GENERATE_DESCRIPTION_MIN} characters (now ${len})`;
+  if (len > DESCRIPTION_MAX) return `Description must be at most ${DESCRIPTION_MAX} characters`;
+  return null;
+}
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>

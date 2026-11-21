@@ -1,16 +1,29 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/app/projects/actions";
 import {
+  GENERATE_MAX_ITEMS,
+  generateBlockReason,
   isChecklistType,
   moduleDuplicateMessage,
   validateDescription,
   validateItemInput,
   validateModuleName,
   validateStatusChange,
+  type GeneratedItemView,
+  type ItemData,
 } from "@/lib/checklist/validation";
+import { normalizeText } from "@/lib/checklist/normalize";
+import { environmentSummary } from "@/lib/projects/format";
+import { AiUnavailableError, generateChecklistItems } from "@/lib/ai/generate";
+import { AI_UNAVAILABLE_MESSAGE } from "@/lib/ai/config";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+
+const GENERATE_LIMIT = 5;
+const GENERATE_WINDOW_MS = 60_000;
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 const MODULE_NOT_FOUND = "Module not found";
@@ -255,5 +268,113 @@ export async function setItemStatus(
     return { ok: true };
   } catch (e) {
     return fail("setItemStatus", e, ITEM_NOT_FOUND);
+  }
+}
+
+// ---------- AI checklist generation ----------
+
+/**
+ * Generates checklist items from the SAVED description. Nothing is written
+ * to the database; the result is shown in a preview. Rate limited per IP.
+ */
+export async function generateChecklist(
+  moduleId: unknown,
+  checklistType: unknown,
+): Promise<ActionResult<{ provider: "Gemini" | "Groq"; items: GeneratedItemView[] }>> {
+  if (!isId(moduleId) || !isChecklistType(checklistType))
+    return { ok: false, error: MODULE_NOT_FOUND };
+
+  const limit = rateLimit(`generate:${clientIp(await headers())}`, GENERATE_LIMIT, GENERATE_WINDOW_MS);
+  if (!limit.ok)
+    return {
+      ok: false,
+      error: `Too many generation requests. Please wait ${Math.ceil(limit.retryAfterMs / 1000)} s and try again.`,
+    };
+
+  try {
+    const mod = await prisma.module.findUnique({
+      where: { id: moduleId },
+      select: {
+        name: true,
+        functionalDescription: true,
+        guiDescription: true,
+        project: { select: { type: true, os: true, browser: true, device: true } },
+        checklistItems: { where: { checklistType }, select: { text: true } },
+      },
+    });
+    if (!mod) return { ok: false, error: MODULE_NOT_FOUND };
+
+    const description =
+      (checklistType === "FUNCTIONAL" ? mod.functionalDescription : mod.guiDescription) ?? "";
+    const blocked = generateBlockReason(description);
+    if (blocked) return { ok: false, error: blocked };
+
+    const result = await generateChecklistItems(checklistType, {
+      moduleName: mod.name,
+      projectType: mod.project.type,
+      environment: environmentSummary(mod.project),
+      description: description.trim(),
+    });
+
+    const existing = new Set(mod.checklistItems.map((i) => normalizeText(i.text)));
+    return {
+      ok: true,
+      provider: result.provider,
+      items: result.items.map((i) => ({ ...i, duplicate: existing.has(normalizeText(i.text)) })),
+    };
+  } catch (e) {
+    if (e instanceof AiUnavailableError) return { ok: false, error: AI_UNAVAILABLE_MESSAGE };
+    return fail("generateChecklist", e, MODULE_NOT_FOUND);
+  }
+}
+
+/** Saves the selected preview items as Not run, in one transaction. */
+export async function addGeneratedItems(
+  moduleId: unknown,
+  checklistType: unknown,
+  items: unknown,
+): Promise<ActionResult<{ count: number }>> {
+  if (!isId(moduleId) || !isChecklistType(checklistType))
+    return { ok: false, error: MODULE_NOT_FOUND };
+  if (!Array.isArray(items) || items.length === 0)
+    return { ok: false, error: "Select at least one item" };
+  if (items.length > GENERATE_MAX_ITEMS)
+    return { ok: false, error: `You can add at most ${GENERATE_MAX_ITEMS} items at once` };
+
+  const valid: ItemData[] = [];
+  for (const [index, raw] of items.entries()) {
+    const v = validateItemInput(raw);
+    if (!v.ok) {
+      const msg = Object.values(v.fieldErrors)[0];
+      return { ok: false, error: `Item ${index + 1}: ${msg}` };
+    }
+    valid.push(v.data);
+  }
+
+  try {
+    const count = await prisma.$transaction(async (tx) => {
+      const mod = await tx.module.findUnique({ where: { id: moduleId }, select: { id: true } });
+      if (!mod) return null;
+      const last = await tx.checklistItem.aggregate({
+        where: { moduleId, checklistType },
+        _max: { position: true },
+      });
+      const start = (last._max.position ?? -1) + 1;
+      const created = await tx.checklistItem.createMany({
+        data: valid.map((item, i) => ({
+          ...item,
+          moduleId,
+          checklistType,
+          position: start + i,
+          // status defaults to NOT_RUN
+        })),
+      });
+      return created.count;
+    });
+    if (count === null) return { ok: false, error: MODULE_NOT_FOUND };
+    refresh();
+    return { ok: true, count };
+  } catch (e) {
+    return fail("addGeneratedItems", e, MODULE_NOT_FOUND);
   }
 }
