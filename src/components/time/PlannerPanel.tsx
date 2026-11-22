@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ToastProvider";
-import { buttonClass } from "@/components/ui";
+import { Button, CardHeader, buttonClass } from "@/components/ui";
+import { Calculator, CalendarClock, Check, ListOrdered } from "lucide-react";
 import { applyPlan, calculatePlan } from "@/app/projects/[id]/time-actions";
 import { formatMinutes, type OrderEntry, type PlanResult } from "@/lib/planner/plan";
 
@@ -39,34 +40,49 @@ export default function PlannerPanel({ projectId, testingMinutes, plannedTotalMi
   const over = plannedTotalMinutes > testingMinutes;
 
   return (
-    <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Time planner</h2>
-          <p className={`text-sm ${over ? "font-medium text-amber-700" : "text-slate-600"}`}>
+    <section className="mt-6 rounded-xl border border-slate-200/80 bg-white p-6 shadow-card">
+      <CardHeader
+        title="Time planner"
+        icon={CalendarClock}
+        subtitle={
+          <span className={over ? "font-medium text-amber-700" : undefined}>
             Planned total {formatMinutes(plannedTotalMinutes)} of {formatMinutes(testingMinutes)} available
             {over && ` — ${formatMinutes(plannedTotalMinutes - testingMinutes)} more than the testing time`}
-          </p>
-        </div>
-        <button type="button" className={buttonClass.secondary} onClick={onCalculate} disabled={busy}>
-          {busy && !plan ? "Calculating…" : "Calculate plan"}
-        </button>
-      </div>
+          </span>
+        }
+        actions={
+          <Button icon={Calculator} onClick={onCalculate} disabled={busy}>
+            {busy && !plan ? "Calculating…" : "Calculate plan"}
+          </Button>
+        }
+      />
 
       {plan && <PlanPreview plan={plan} busy={busy} onApply={onApply} onCancel={() => setPlan(null)} />}
 
       <div className="mt-6">
-        <h3 className="text-sm font-semibold text-slate-700">Suggested testing order</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+          <ListOrdered aria-hidden className="h-4 w-4 text-slate-400" />
+          Suggested testing order
+        </h3>
         {order.length === 0 ? (
           <p className="mt-1 text-sm text-slate-500">Add modules to get a suggested order.</p>
         ) : (
-          <ol className="mt-2 space-y-1 text-sm">
+          <ol className="mt-3 grid gap-2 sm:grid-cols-2">
             {order.map((o, i) => (
-              <li key={o.id} className={o.finished ? "text-slate-400" : "text-slate-800"}>
-                <span className="inline-block w-6 tabular-nums text-slate-500">{i + 1}.</span>
-                <span className={`font-medium ${o.finished ? "line-through" : ""}`}>{o.name}</span>{" "}
-                <span className="text-slate-500">({o.reason})</span>
-                {o.finished && <span className="ml-1 text-emerald-600">✓ finished</span>}
+              <li
+                key={o.id}
+                className={`flex items-center gap-3 rounded-lg border px-3 py-2 text-sm ${o.finished ? "border-slate-100 bg-slate-50 text-slate-400" : "border-slate-200 text-slate-800"}`}
+              >
+                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${o.finished ? "bg-emerald-100 text-emerald-700" : "bg-accent-50 text-accent-700"}`}>
+                  {o.finished ? <Check aria-hidden className="h-3.5 w-3.5" /> : i + 1}
+                </span>
+                <span className="min-w-0">
+                  <span className={`font-medium ${o.finished ? "line-through" : ""}`}>{o.name}</span>
+                  <span className="block text-xs text-slate-500">
+                    {o.reason}
+                    {o.finished && " · finished"}
+                  </span>
+                </span>
               </li>
             ))}
           </ol>

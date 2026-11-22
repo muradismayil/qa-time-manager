@@ -193,7 +193,7 @@ export async function createItem(
 ): Promise<ActionResult<{ id: string }>> {
   if (!isId(moduleId) || !isChecklistType(checklistType))
     return { ok: false, error: MODULE_NOT_FOUND };
-  const v = validateItemInput(input);
+  const v = validateItemInput(input, checklistType);
   if (!v.ok) return { ok: false, fieldErrors: v.fieldErrors };
   try {
     const mod = await prisma.module.findUnique({ where: { id: moduleId }, select: { id: true } });
@@ -221,9 +221,12 @@ export async function createItem(
 
 export async function updateItem(itemId: unknown, input: unknown): Promise<ActionResult> {
   if (!isId(itemId)) return { ok: false, error: ITEM_NOT_FOUND };
-  const v = validateItemInput(input);
-  if (!v.ok) return { ok: false, fieldErrors: v.fieldErrors };
   try {
+    // The checklist type comes from the DB (decides whether a category applies).
+    const current = await prisma.checklistItem.findUnique({ where: { id: itemId }, select: { checklistType: true } });
+    if (!current) return { ok: false, error: ITEM_NOT_FOUND };
+    const v = validateItemInput(input, current.checklistType);
+    if (!v.ok) return { ok: false, fieldErrors: v.fieldErrors };
     await prisma.checklistItem.update({ where: { id: itemId }, data: v.data });
     refresh();
     return { ok: true };
@@ -362,7 +365,7 @@ export async function addGeneratedItems(
 
   const valid: ItemData[] = [];
   for (const [index, raw] of items.entries()) {
-    const v = validateItemInput(raw);
+    const v = validateItemInput(raw, checklistType);
     if (!v.ok) {
       const msg = Object.values(v.fieldErrors)[0];
       return { ok: false, error: `Item ${index + 1}: ${msg}` };

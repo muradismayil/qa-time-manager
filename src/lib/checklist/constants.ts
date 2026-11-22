@@ -1,19 +1,11 @@
+import type { BadgeTone } from "@/components/ui";
+
 // Checklist enums, labels, colors and sorting (client-safe).
 // Array order matches the Prisma enum order in prisma/schema.prisma.
 
 export const SEVERITIES = ["CRITICAL", "MAJOR", "AVERAGE", "MINOR", "ENHANCEMENT"] as const;
-export const CATEGORIES = [
-  "POSITIVE",
-  "NEGATIVE",
-  "BOUNDARY",
-  "EDGE",
-  "UI",
-  "USABILITY",
-  "COMPATIBILITY",
-  "PERFORMANCE",
-  "SECURITY",
-  "OTHER",
-] as const;
+/** Test design technique — Functional items only (GUI items have no category). */
+export const CATEGORIES = ["POSITIVE", "NEGATIVE", "BOUNDARY", "EDGE"] as const;
 export const STATUSES = ["NOT_RUN", "PASS", "FAIL", "BLOCKED", "SKIPPED"] as const;
 export const CHECKLIST_TYPES = ["FUNCTIONAL", "GUI"] as const;
 
@@ -35,13 +27,10 @@ export const CATEGORY_LABELS: Record<CategoryValue, string> = {
   NEGATIVE: "Negative",
   BOUNDARY: "Boundary",
   EDGE: "Edge",
-  UI: "UI",
-  USABILITY: "Usability",
-  COMPATIBILITY: "Compatibility",
-  PERFORMANCE: "Performance",
-  SECURITY: "Security",
-  OTHER: "Other",
 };
+
+/** Shown for Functional items without a category (e.g. after migration). */
+export const NO_CATEGORY_LABEL = "No category";
 
 export const STATUS_LABELS: Record<StatusValue, string> = {
   NOT_RUN: "Not run",
@@ -61,14 +50,25 @@ export const TYPE_SLUGS: Record<ChecklistTypeValue, "functional" | "gui"> = {
   GUI: "gui",
 };
 
-export const SEVERITY_BADGE: Record<SeverityValue, string> = {
-  CRITICAL: "bg-red-100 text-red-800",
-  MAJOR: "bg-orange-100 text-orange-800",
-  AVERAGE: "bg-amber-100 text-amber-800",
-  MINOR: "bg-sky-100 text-sky-800",
-  ENHANCEMENT: "bg-emerald-100 text-emerald-800",
+/** Badge tone per severity (see Badge in src/components/ui.tsx). */
+export const SEVERITY_TONE: Record<SeverityValue, BadgeTone> = {
+  CRITICAL: "red",
+  MAJOR: "orange",
+  AVERAGE: "amber",
+  MINOR: "sky",
+  ENHANCEMENT: "emerald",
 };
 
+/** Kept for selects that are tinted by severity. */
+export const SEVERITY_BADGE: Record<SeverityValue, string> = {
+  CRITICAL: "bg-red-50 text-red-700 border-red-200",
+  MAJOR: "bg-orange-50 text-orange-700 border-orange-200",
+  AVERAGE: "bg-amber-50 text-amber-800 border-amber-200",
+  MINOR: "bg-sky-50 text-sky-700 border-sky-200",
+  ENHANCEMENT: "bg-emerald-50 text-emerald-700 border-emerald-200",
+};
+
+/** Status select colors. */
 export const STATUS_STYLE: Record<StatusValue, string> = {
   NOT_RUN: "border-slate-300 bg-white text-slate-700",
   PASS: "border-emerald-300 bg-emerald-50 text-emerald-800",
@@ -77,13 +77,23 @@ export const STATUS_STYLE: Record<StatusValue, string> = {
   SKIPPED: "border-slate-300 bg-slate-100 text-slate-600",
 };
 
+/** Left border of a checklist item card, by status. */
+export const STATUS_BORDER: Record<StatusValue, string> = {
+  NOT_RUN: "border-l-slate-200",
+  PASS: "border-l-emerald-500",
+  FAIL: "border-l-red-500",
+  BLOCKED: "border-l-amber-500",
+  SKIPPED: "border-l-slate-400",
+};
+
 /** Item shape used by the checklist UI (dates as ISO strings). */
 export type ChecklistItemView = {
   id: string;
   text: string;
   expectedResult: string | null;
   severity: SeverityValue;
-  category: CategoryValue;
+  /** Functional only; null for GUI items and uncategorized Functional items. */
+  category: CategoryValue | null;
   status: StatusValue;
   comment: string | null;
   actualResult: string | null;
@@ -105,7 +115,7 @@ export const SORT_LABELS: Record<SortKey, string> = {
 const rank = <T extends string>(list: readonly T[]) => (v: T) => list.indexOf(v);
 const sevRank = rank(SEVERITIES);
 const statusRank = rank(STATUSES);
-const catRank = rank(CATEGORIES);
+const catRank = (c: CategoryValue | null) => (c === null ? CATEGORIES.length : CATEGORIES.indexOf(c));
 
 export function sortItems(items: ChecklistItemView[], key: SortKey): ChecklistItemView[] {
   const byPosition = (a: ChecklistItemView, b: ChecklistItemView) => a.position - b.position;

@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { useToast } from "@/components/ToastProvider";
 import { getBugCopyText, markBugReported, type BugCopyResult } from "@/app/projects/[id]/bugs/actions";
 import { bugKey } from "@/lib/bugs/format";
+import { ClipboardCopy, Copy } from "lucide-react";
+import { Button } from "@/components/ui";
 
 type Ok = Extract<BugCopyResult, { ok: true }>;
 
@@ -42,8 +44,6 @@ async function copyAsync(load: () => Promise<string>): Promise<void> {
   }
 }
 
-const small =
-  "rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 
 export default function CopyButtons({
   reportId,
@@ -98,19 +98,19 @@ export default function CopyButtons({
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <button type="button" className={small} disabled={busy} onClick={() => copy("summary")}>
+      <Button size="sm" icon={Copy} disabled={busy} onClick={() => copy("summary")}>
         Copy summary
-      </button>
-      <button type="button" className={small} disabled={busy} onClick={() => copy("description")}>
+      </Button>
+      <Button size="sm" icon={ClipboardCopy} disabled={busy} onClick={() => copy("description")}>
         Copy description
-      </button>
+      </Button>
       {askReport !== null && (
-        <span role="status" className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-900 ring-1 ring-emerald-200">
+        <span role="status" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2 py-1 text-xs text-emerald-900 ring-1 ring-emerald-200">
           Mark as Reported to Jira?
           <button type="button" className="rounded bg-emerald-600 px-2 py-0.5 font-medium text-white disabled:opacity-50" disabled={busy} onClick={markReported}>
             Yes
           </button>
-          <button type="button" className="underline" onClick={() => setAskReport(null)}>
+          <button type="button" className="font-medium text-emerald-800 hover:text-emerald-950" onClick={() => setAskReport(null)}>
             Not now
           </button>
         </span>

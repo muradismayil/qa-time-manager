@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   CATEGORY_LABELS,
+  NO_CATEGORY_LABEL,
   SEVERITY_LABELS,
   STATUS_LABELS,
   TYPE_LABELS,
@@ -57,7 +58,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[i
       i.text,
       i.expectedResult ?? "",
       SEVERITY_LABELS[i.severity],
-      CATEGORY_LABELS[i.category],
+      // Category = test design technique, Functional only.
+      i.checklistType === "GUI" ? "" : i.category ? CATEGORY_LABELS[i.category] : NO_CATEGORY_LABEL,
       STATUS_LABELS[i.status],
       i.comment ?? "",
       i.actualResult ?? "",

@@ -26,17 +26,12 @@ enum Severity {
   ENHANCEMENT
 }
 
+// Test design technique — Functional items only (GUI items have no category).
 enum Category {
   POSITIVE
   NEGATIVE
   BOUNDARY
   EDGE
-  UI
-  USABILITY
-  COMPATIBILITY
-  PERFORMANCE
-  SECURITY
-  OTHER
 }
 
 enum ItemStatus {
@@ -131,7 +126,7 @@ model ChecklistItem {
   text           String
   expectedResult String?
   severity       Severity      @default(AVERAGE)
-  category       Category
+  category       Category?
   status         ItemStatus    @default(NOT_RUN)
   // Required (app-level) when status is BLOCKED or SKIPPED.
   comment        String?

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { buttonClass } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
+import { Bug, CircleCheck, LayoutDashboard, Lightbulb, ListChecks, PlayCircle, Plus, ShieldAlert, Timer, type LucideIcon } from "lucide-react";
 import ProjectSelect from "@/components/dashboard/ProjectSelect";
 import { BarChart, GroupedBarChart, StackedBarChart } from "@/components/dashboard/charts";
 import { getDashboard, listDashboardProjects, type DashboardData } from "@/lib/dashboard/queries";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Dashboard · QA Time Manager" };
 
 export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
-    <section className="max-w-6xl">
+    <section className="mx-auto max-w-6xl">
       <Suspense fallback={<p className="text-sm text-slate-400">Loading dashboard…</p>}>
         <DashboardContent searchParams={searchParams} />
       </Suspense>
@@ -40,12 +41,17 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
     return (
       <>
         <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <div className="mt-6 rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="font-medium text-slate-700">No projects yet</p>
-          <p className="mt-1 text-sm text-slate-500">Create a project to see testing statistics here.</p>
-          <Link href="/projects/new" className={`${buttonClass.primary} mt-5`}>
-            Create project
-          </Link>
+        <div className="mt-6">
+          <EmptyState
+            icon={LayoutDashboard}
+            title="No projects yet"
+            text="Create a project to see testing statistics here."
+            action={
+              <Button href="/projects/new" variant="primary" icon={Plus}>
+                Create project
+              </Button>
+            }
+          />
         </div>
       </>
     );
@@ -59,7 +65,7 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Dashboard</h1>
           <p className="mt-1 text-sm text-slate-500">All numbers are calculated on the server from the saved data.</p>
         </div>
         <ProjectSelect options={options} value={selected.id} />
@@ -69,10 +75,15 @@ async function DashboardContent({ searchParams }: { searchParams: Promise<Record
   );
 }
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
+function Kpi({ label, value, sub, tone, icon: Icon }: { label: string; value: string; sub?: string; tone?: string; icon: LucideIcon }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
+    <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-card">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+        <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-accent-50 text-accent-600">
+          <Icon aria-hidden className="h-3.5 w-3.5" />
+        </span>
+        {label}
+      </p>
       <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{value}</p>
       {sub && <p className={`mt-0.5 text-xs ${tone ?? "text-slate-500"}`}>{sub}</p>}
     </div>
@@ -89,24 +100,26 @@ function DashboardBody({ data }: { data: DashboardData }) {
   return (
     <div className="mt-6 space-y-6">
       <p className="text-sm text-slate-600">
-        <Link href={`/projects/${data.project.id}`} className="font-medium text-slate-900 underline">
+        <Link href={`/projects/${data.project.id}`} className="inline-flex items-center gap-1 font-medium text-accent-700 hover:text-accent-600">
           {data.project.name} — v{data.project.version}
         </Link>
       </p>
 
       {/* KPI tiles */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <Kpi label="Checklist items" value={String(kpi.items)} />
-        <Kpi label="Executed" value={pct(kpi.executedPct)} sub={`${kpi.executed} of ${kpi.items} items`} />
-        <Kpi label="Pass rate" value={pct(kpi.passRate)} sub={`${kpi.pass} pass of ${kpi.executed} executed`} />
-        <Kpi label="Bug reports" value={String(kpi.bugs)} />
+        <Kpi icon={ListChecks} label="Checklist items" value={String(kpi.items)} />
+        <Kpi icon={PlayCircle} label="Executed" value={pct(kpi.executedPct)} sub={`${kpi.executed} of ${kpi.items} items`} />
+        <Kpi icon={CircleCheck} label="Pass rate" value={pct(kpi.passRate)} sub={`${kpi.pass} pass of ${kpi.executed} executed`} />
+        <Kpi icon={Bug} label="Bug reports" value={String(kpi.bugs)} />
         <Kpi
+          icon={Timer}
           label="Testing time"
           value={formatMinutes(kpi.testingSpentMinutes)}
           sub={`of ${formatMinutes(kpi.testingMinutes)} · ${testing.label}`}
           tone={TONE[testing.color]}
         />
         <Kpi
+          icon={ShieldAlert}
           label="Bug reporting time"
           value={formatMinutes(kpi.bugSpentMinutes)}
           sub={`of ${formatMinutes(kpi.bugReserveMinutes)} reserve · ${bug.label}`}
@@ -157,8 +170,11 @@ function DashboardBody({ data }: { data: DashboardData }) {
       </div>
 
       {/* Insights */}
-      <section className="rounded-lg border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-semibold text-slate-900">Insights</h2>
+      <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-card">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <Lightbulb aria-hidden className="h-4 w-4 text-amber-500" />
+          Insights
+        </h2>
         <ul className="mt-3 space-y-2 text-sm text-slate-700">
           <li>
             <span className="font-medium">Average time per bug report: </span>
@@ -185,7 +201,7 @@ function DashboardBody({ data }: { data: DashboardData }) {
       {data.versions.length > 1 && (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Version comparison — {data.project.name}</h2>
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-xl border border-slate-200/80 bg-white shadow-card">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-xs tracking-wide text-slate-500 uppercase">
                 <tr>
@@ -204,7 +220,7 @@ function DashboardBody({ data }: { data: DashboardData }) {
                 {data.versions.map((v) => (
                   <tr key={v.id} className={v.current ? "bg-sky-50/60 font-medium" : ""}>
                     <td className="px-4 py-2">
-                      <Link href={`/dashboard?project=${v.id}`} className="underline">
+                      <Link href={`/dashboard?project=${v.id}`} className="font-medium text-accent-700 hover:text-accent-600">
                         v{v.version}
                       </Link>
                       {v.current && <span className="ml-1 text-xs text-sky-700">(current)</span>}

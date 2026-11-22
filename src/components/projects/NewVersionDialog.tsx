@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/ToastProvider";
-import { Field, buttonClass, inputClass } from "@/components/ui";
+import { CopyPlus } from "lucide-react";
+import { Button, Field, buttonClass, inputClass } from "@/components/ui";
 import { createNewVersion } from "@/app/projects/actions";
 import {
   duplicateMessage,
@@ -103,9 +104,9 @@ export default function NewVersionDialog({ source, suggestedVersion, existingVer
 
   return (
     <>
-      <button type="button" className={buttonClass.secondary} onClick={openDialog}>
+      <Button icon={CopyPlus} onClick={openDialog}>
         Create new version
-      </button>
+      </Button>
       <Modal
         open={open}
         title={`New version of '${source.name}'`}

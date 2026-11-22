@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { inputClass } from "@/components/ui";
+import { Button, IconButton, inputClass } from "@/components/ui";
+import { ChevronDown, ChevronUp, CircleCheck, CircleX, Copy, ListChecks, Plus, Sparkles, Trash2 } from "lucide-react";
 import { SEVERITY_LABELS, type SeverityValue } from "@/lib/checklist/constants";
 import { STEP_MAX, STEPS_MAX, type ReadyRule } from "@/lib/bugs/validation";
 import { bugKey } from "@/lib/bugs/format";
@@ -15,12 +16,12 @@ export function StepsEditor({ steps, onChange }: { steps: string[]; onChange: (s
     [next[i], next[i + d]] = [next[i + d], next[i]];
     onChange(next);
   };
-  const iconBtn = "rounded border border-slate-200 px-1.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-30";
+
   return (
     <div className="space-y-2">
       {steps.map((s, i) => (
         <div key={i} className="flex items-start gap-2">
-          <span className="mt-2 w-6 text-right text-sm text-slate-500 tabular-nums">{i + 1}.</span>
+          <span className="mt-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600 tabular-nums">{i + 1}</span>
           <input
             aria-label={`Step ${i + 1}`}
             className={inputClass}
@@ -29,27 +30,18 @@ export function StepsEditor({ steps, onChange }: { steps: string[]; onChange: (s
             onChange={(e) => set(i, e.target.value)}
             placeholder={i === 0 ? "Open the … website: https://…" : "Click …"}
           />
-          <div className="flex flex-col gap-0.5">
-            <button type="button" className={iconBtn} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move step ${i + 1} up`}>
-              ▲
-            </button>
-            <button type="button" className={iconBtn} disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label={`Move step ${i + 1} down`}>
-              ▼
-            </button>
+          <div className="flex items-center">
+            <IconButton label={`Move step ${i + 1} up`} icon={ChevronUp} disabled={i === 0} onClick={() => move(i, -1)} />
+            <IconButton label={`Move step ${i + 1} down`} icon={ChevronDown} disabled={i === steps.length - 1} onClick={() => move(i, 1)} />
+            <IconButton label={`Remove step ${i + 1}`} icon={Trash2} tone="danger" onClick={() => onChange(steps.filter((_, k) => k !== i))} />
           </div>
-          <button type="button" className="mt-2 text-xs text-red-600 hover:text-red-800" onClick={() => onChange(steps.filter((_, k) => k !== i))} aria-label={`Remove step ${i + 1}`}>
-            Remove
-          </button>
         </div>
       ))}
-      <button
-        type="button"
-        className="ml-8 text-sm font-medium text-slate-700 underline disabled:opacity-40"
-        disabled={steps.length >= STEPS_MAX}
-        onClick={() => onChange([...steps, ""])}
-      >
-        + Add step
-      </button>
+      <div className="pl-8">
+        <Button size="sm" icon={Plus} disabled={steps.length >= STEPS_MAX} onClick={() => onChange([...steps, ""])}>
+          Add step
+        </Button>
+      </div>
     </div>
   );
 }
@@ -58,12 +50,19 @@ export function StepsEditor({ steps, onChange }: { steps: string[]; onChange: (s
 export function ReadyChecklist({ rules }: { rules: ReadyRule[] }) {
   const allOk = rules.every((r) => r.ok);
   return (
-    <div className={`rounded-lg border p-4 text-sm ${allOk ? "border-emerald-200 bg-emerald-50/50" : "border-slate-200 bg-white"}`}>
-      <p className="font-semibold text-slate-800">{allOk ? "Ready rules: all passed" : "Ready rules"}</p>
-      <ul className="mt-2 space-y-1">
+    <div className={`rounded-xl border p-4 text-sm shadow-card ${allOk ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200/80 bg-white"}`}>
+      <p className="flex items-center gap-1.5 font-semibold text-slate-800">
+        <ListChecks aria-hidden className={`h-4 w-4 ${allOk ? "text-emerald-600" : "text-slate-400"}`} />
+        {allOk ? "Ready rules: all passed" : "Ready rules"}
+      </p>
+      <ul className="mt-2.5 space-y-1.5">
         {rules.map((r) => (
-          <li key={r.rule} className={r.ok ? "text-emerald-700" : "text-red-700"}>
-            <span aria-hidden className="inline-block w-5">{r.ok ? "✓" : "✗"}</span>
+          <li key={r.rule} className={`flex items-start gap-2 ${r.ok ? "text-emerald-800" : "text-red-700"}`}>
+            {r.ok ? (
+              <CircleCheck aria-label="passed" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <CircleX aria-label="failed" className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+            )}
             {r.rule}
           </li>
         ))}
@@ -75,11 +74,12 @@ export function ReadyChecklist({ rules }: { rules: ReadyRule[] }) {
 export function DuplicateWarning({ projectId, duplicates }: { projectId: string; duplicates: DuplicateMatch[] }) {
   if (duplicates.length === 0) return null;
   return (
-    <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       {duplicates.slice(0, 3).map((d) => (
         <p key={d.id}>
-          ⚠ Possible duplicate of{" "}
-          <Link href={`/projects/${projectId}/bugs/${d.id}`} className="font-semibold underline">
+          <Copy aria-hidden className="mr-1 inline h-4 w-4 align-[-3px]" />
+          Possible duplicate of{" "}
+          <Link href={`/projects/${projectId}/bugs/${d.id}`} className="font-semibold text-amber-950 hover:text-amber-700">
             {bugKey(d.number)}
           </Link>
           : {d.summary} <span className="text-amber-700">({Math.round(d.score * 100)}% similar)</span>
@@ -104,18 +104,19 @@ export function SeveritySuggestion({
   onResolve: (accept: boolean) => void;
 }) {
   return (
-    <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+    <div className="rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-700">
       <p>
+        <Sparkles aria-hidden className="mr-1 inline h-4 w-4 align-[-3px]" />
         <strong>AI suggests {SEVERITY_LABELS[suggested].toUpperCase()}</strong>
         {reason ? `: ${reason}` : ""}
       </p>
       <div className="mt-2 flex gap-2">
-        <button type="button" className="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white disabled:opacity-50" disabled={busy} onClick={() => onResolve(true)}>
+        <Button size="sm" variant="primary" disabled={busy} onClick={() => onResolve(true)}>
           Accept
-        </button>
-        <button type="button" className="rounded-md border border-indigo-300 bg-white px-3 py-1 text-xs font-medium text-indigo-800 disabled:opacity-50" disabled={busy} onClick={() => onResolve(false)}>
+        </Button>
+        <Button size="sm" disabled={busy} onClick={() => onResolve(false)}>
           Keep {SEVERITY_LABELS[current].toUpperCase()}
-        </button>
+        </Button>
       </div>
     </div>
   );

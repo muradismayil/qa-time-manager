@@ -1,6 +1,12 @@
 import "server-only";
 import { z } from "zod";
-import { CATEGORIES, SEVERITIES, type SeverityValue } from "@/lib/checklist/constants";
+import {
+  CATEGORIES,
+  SEVERITIES,
+  type CategoryValue,
+  type ChecklistTypeValue,
+  type SeverityValue,
+} from "@/lib/checklist/constants";
 import { STEP_MAX, STEPS_MAX, SUMMARY_MAX, TEXT_MAX } from "@/lib/bugs/validation";
 import { firstStepFor, type BugPromptContext } from "./prompts";
 import { normalizeText } from "@/lib/checklist/normalize";
@@ -16,37 +22,53 @@ import { MAX_ITEMS } from "./config";
  * json_schema). Strict-mode compatible: all properties required and
  * additionalProperties: false.
  */
-export const GENERATED_ITEMS_JSON_SCHEMA = {
-  type: "object",
-  properties: {
-    items: {
-      type: "array",
+/**
+ * JSON schema per checklist type. Category = test design technique, so only
+ * Functional items have it; GUI items have no category field at all.
+ */
+export function checklistItemsJsonSchema(type: ChecklistTypeValue) {
+  const functional = type === "FUNCTIONAL";
+  return {
+    type: "object",
+    properties: {
       items: {
-        type: "object",
-        properties: {
-          text: { type: "string" },
-          expectedResult: { type: "string" },
-          severity: { type: "string", enum: [...SEVERITIES] },
-          category: { type: "string", enum: [...CATEGORIES] },
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            text: { type: "string" },
+            expectedResult: { type: "string" },
+            severity: { type: "string", enum: [...SEVERITIES] },
+            ...(functional ? { category: { type: "string", enum: [...CATEGORIES] } } : {}),
+          },
+          required: functional
+            ? ["text", "expectedResult", "severity", "category"]
+            : ["text", "expectedResult", "severity"],
+          additionalProperties: false,
         },
-        required: ["text", "expectedResult", "severity", "category"],
-        additionalProperties: false,
       },
     },
-  },
-  required: ["items"],
-  additionalProperties: false,
-} as const;
+    required: ["items"],
+    additionalProperties: false,
+  };
+}
 
 /** Server-side validation of a single generated item (source of truth). */
-const itemSchema = z.object({
+const baseItem = {
   text: z.string().trim().min(ITEM_TEXT_MIN).max(ITEM_TEXT_MAX),
   expectedResult: z.string().trim().min(1).max(EXPECTED_MAX),
   severity: z.enum(SEVERITIES),
-  category: z.enum(CATEGORIES),
-});
+};
+const functionalItemSchema = z.object({ ...baseItem, category: z.enum(CATEGORIES) });
+const guiItemSchema = z.object(baseItem); // extra keys (e.g. a stray category) are stripped
 
-export type GeneratedItem = z.infer<typeof itemSchema>;
+export type GeneratedItem = {
+  text: string;
+  expectedResult: string;
+  severity: SeverityValue;
+  /** Functional: one of the 4 techniques; GUI: always null. */
+  category: CategoryValue | null;
+};
 
 export class InvalidOutputError extends Error {
   constructor(reason: string) {
@@ -58,7 +80,10 @@ export class InvalidOutputError extends Error {
  * Parses provider output. Invalid items are dropped, duplicates removed,
  * result capped at MAX_ITEMS. Throws InvalidOutputError if nothing valid remains.
  */
-export function parseGeneratedItems(raw: string): { items: GeneratedItem[]; dropped: number } {
+export function parseGeneratedItems(
+  raw: string,
+  type: ChecklistTypeValue,
+): { items: GeneratedItem[]; dropped: number } {
   let data: unknown;
   try {
     // Tolerate accidental ```json fences.
@@ -76,18 +101,29 @@ export function parseGeneratedItems(raw: string): { items: GeneratedItem[]; drop
   const items: GeneratedItem[] = [];
   let dropped = 0;
   for (const candidate of list) {
-    const r = itemSchema.safeParse(candidate);
-    if (!r.success) {
-      dropped++;
-      continue;
+    let item: GeneratedItem;
+    if (type === "FUNCTIONAL") {
+      const r = functionalItemSchema.safeParse(candidate);
+      if (!r.success) {
+        dropped++;
+        continue;
+      }
+      item = r.data;
+    } else {
+      const r = guiItemSchema.safeParse(candidate);
+      if (!r.success) {
+        dropped++;
+        continue;
+      }
+      item = { ...r.data, category: null };
     }
-    const key = normalizeText(r.data.text);
+    const key = normalizeText(item.text);
     if (!key || seen.has(key)) {
       dropped++;
       continue;
     }
     seen.add(key);
-    items.push(r.data);
+    items.push(item);
   }
   if (items.length === 0) throw new InvalidOutputError("no valid items");
   if (items.length > MAX_ITEMS) dropped += items.length - MAX_ITEMS;

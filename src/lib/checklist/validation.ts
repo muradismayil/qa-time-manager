@@ -30,7 +30,7 @@ export type GeneratedItemView = {
   text: string;
   expectedResult: string;
   severity: SeverityValue;
-  category: CategoryValue;
+  category: CategoryValue | null;
   /** Same text (case/punctuation/whitespace-insensitive) as an existing item. */
   duplicate: boolean;
 };
@@ -89,10 +89,15 @@ export type ItemData = {
   text: string;
   expectedResult: string | null;
   severity: SeverityValue;
-  category: CategoryValue;
+  /** Functional: one of the 4 techniques. GUI: always null. */
+  category: CategoryValue | null;
 };
 
-export function validateItemInput(input: unknown): ValidationResult<ItemData> {
+/**
+ * Item add/edit validation. Category = test design technique: required for
+ * Functional items, always null for GUI items. (Status changes never check it.)
+ */
+export function validateItemInput(input: unknown, checklistType: ChecklistTypeValue): ValidationResult<ItemData> {
   const v = (input ?? {}) as Record<string, unknown>;
   const errors: FieldErrors = {};
 
@@ -108,7 +113,8 @@ export function validateItemInput(input: unknown): ValidationResult<ItemData> {
     errors.expectedResult = `Expected result must be at most ${EXPECTED_MAX} characters`;
 
   if (!oneOf(SEVERITIES, v.severity)) errors.severity = "Choose a severity";
-  if (!oneOf(CATEGORIES, v.category)) errors.category = "Choose a category";
+  const functional = checklistType === "FUNCTIONAL";
+  if (functional && !oneOf(CATEGORIES, v.category)) errors.category = "Choose a category";
 
   if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
   return {
@@ -117,7 +123,7 @@ export function validateItemInput(input: unknown): ValidationResult<ItemData> {
       text,
       expectedResult: expected || null,
       severity: v.severity as SeverityValue,
-      category: v.category as CategoryValue,
+      category: functional ? (v.category as CategoryValue) : null,
     },
   };
 }

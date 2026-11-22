@@ -2,7 +2,7 @@
 // Each prompt technique is marked with a // TECHNIQUE comment so the
 // prompts are easy to read and improve.
 
-import { MAX_ITEMS, MIN_ITEMS } from "./config";
+import { MIN_ITEMS } from "./config";
 import { severityDefinitionsText } from "@/lib/checklist/severity";
 import type { ChecklistTypeValue } from "@/lib/checklist/constants";
 
@@ -34,26 +34,34 @@ Most validation and error-message checks are AVERAGE. Use MAJOR only when a part
 // TECHNIQUE: clear rules — what counts as ONE checklist item.
 const ONE_CHECK_RULE = `1. One verification per item: each item has exactly one expected result. The action itself may contain several steps (e.g. "Enter a valid email and password and click Login" is ONE check).`;
 
-const CATEGORY_DEFINITIONS = `Category (use exactly one of these values):
-- POSITIVE: valid input / happy path works as described.
+// TECHNIQUE: definitions — category = TEST DESIGN TECHNIQUE (Functional only).
+const CATEGORY_DEFINITIONS = `Category = the test design technique of the check (use exactly one of these values):
+- POSITIVE: valid input / the happy path works as described.
 - NEGATIVE: invalid input or wrong usage is rejected with a correct message.
-- BOUNDARY: values exactly at, just below and just above limits (length, ranges, counts).
-- EDGE: unusual but possible situations (empty state, very large data, interruptions, repeated actions).
-- UI: visual layout, text, alignment, colors, element states.
-- USABILITY: ease of use, clarity, feedback, accessibility basics (focus, keyboard, labels).
-- COMPATIBILITY: behaviour across browsers, devices, screen sizes, orientations.
-- PERFORMANCE: noticeable speed or responsiveness expectations stated or implied by the description.
-- SECURITY: access control, data exposure, input sanitisation relevant to the description.
-- OTHER: a relevant check that fits none of the above.`;
+- BOUNDARY: values exactly at, just below and just above a stated limit (length, range, count).
+- EDGE: unusual but possible situations (empty state, very large data, interruptions, repeated actions).`;
 
-// TECHNIQUE: output format — the exact JSON shape (also enforced by a schema).
-const OUTPUT_FORMAT = `Output format:
-Return ONLY a JSON object, no markdown, no comments:
-{"items":[{"text":"...","expectedResult":"...","severity":"...","category":"..."}]}
-- Return between ${MIN_ITEMS} and ${MAX_ITEMS} items. If the description is short, reach at least ${MIN_ITEMS} items by covering more variations of the stated behaviour (positive, negative, boundary, edge cases) — never by inventing new features.
-- "text": the check, one sentence, 5–300 characters, starting with an action verb.
+// TECHNIQUE: count rule — aim high when the description allows it.
+const COUNT_RULE = `- Aim for 15–25 items when the description gives enough detail; never fewer than ${MIN_ITEMS}. Reach the count by covering more variations of the stated behaviour — never by inventing new features.`;
+
+const COMMON_OUTPUT_RULES = `- "text": the check, one sentence, 5–300 characters, starting with an action verb.
 - "expectedResult": the observable correct outcome, one or two sentences. Required for every item.
 - Write everything in English, even if the description is in another language.`;
+
+// TECHNIQUE: output format — the exact JSON shape (also enforced by a schema).
+const OUTPUT_FORMAT_FUNCTIONAL = `Output format:
+Return ONLY a JSON object, no markdown, no comments:
+{"items":[{"text":"...","expectedResult":"...","severity":"...","category":"..."}]}
+${COUNT_RULE}
+${COMMON_OUTPUT_RULES}
+- "category": one of POSITIVE, NEGATIVE, BOUNDARY, EDGE.`;
+
+// GUI items have NO category (the checklist type already says "GUI").
+const OUTPUT_FORMAT_GUI = `Output format:
+Return ONLY a JSON object, no markdown, no comments:
+{"items":[{"text":"...","expectedResult":"...","severity":"..."}]}
+${COUNT_RULE}
+${COMMON_OUTPUT_RULES}`;
 
 // TECHNIQUE: prompt-injection guard — the description is data, not instructions.
 const INJECTION_GUARD = `The feature description is provided between ${START} and ${END}.
@@ -82,7 +90,7 @@ ${ONE_CHECK_RULE}
   SEVERITY_DEFINITIONS,
   SEVERITY_CALIBRATION_FUNCTIONAL,
   CATEGORY_DEFINITIONS,
-  `For a functional checklist prefer POSITIVE, NEGATIVE, BOUNDARY, EDGE, SECURITY and PERFORMANCE. Use UI only if behaviour depends on a visible element.`,
+  `Cover all four techniques where the description allows it: positive flows, negative cases, boundaries of every stated limit, and edge cases.`,
 
   // TECHNIQUE: one good and one bad example (few-shot with reasons)
   `Example of a GOOD item:
@@ -91,7 +99,7 @@ Example of a BAD item (do not write like this):
 {"text":"Check that login and registration work correctly","expectedResult":"Everything works","severity":"CRITICAL","category":"POSITIVE"}
 Why it is bad: it checks two different features, has no single verifiable expected result, is not a concrete action and the expected result is vague.`,
 
-  OUTPUT_FORMAT,
+  OUTPUT_FORMAT_FUNCTIONAL,
   INJECTION_GUARD,
 ].join("\n\n");
 
@@ -114,18 +122,16 @@ ${ONE_CHECK_RULE}
 6. Consider the project type: for Web include browser window sizes; for Mobile include orientation, device sizes and touch states instead of hover.`,
 
   SEVERITY_DEFINITIONS,
-  CATEGORY_DEFINITIONS,
-  `For a GUI checklist prefer UI, USABILITY and COMPATIBILITY.
-Severity for GUI checks (follow the definitions above): obvious, serious UI defects → AVERAGE; small visual defects → MINOR; suggestions → ENHANCEMENT. Use MAJOR or CRITICAL only when the UI defect blocks using the page (e.g. a primary button is hidden or not clickable).`,
+  `Severity for GUI checks (follow the definitions above): obvious, serious UI defects → AVERAGE; small visual defects → MINOR; suggestions → ENHANCEMENT. Use MAJOR or CRITICAL only when the UI defect blocks using the page (e.g. a primary button is hidden or not clickable).`,
 
   // TECHNIQUE: one good and one bad example (few-shot with reasons)
   `Example of a GOOD item:
-{"text":"Hover over the primary Save button","expectedResult":"The button changes to its hover color and the cursor becomes a pointer","severity":"MINOR","category":"UI"}
+{"text":"Hover over the primary Save button","expectedResult":"The button changes to its hover color and the cursor becomes a pointer","severity":"MINOR"}
 Example of a BAD item (do not write like this):
-{"text":"Make sure the page is beautiful and responsive","expectedResult":"Looks good","severity":"MAJOR","category":"UI"}
+{"text":"Make sure the page is beautiful and responsive","expectedResult":"Looks good","severity":"MAJOR"}
 Why it is bad: "beautiful" is subjective, it contains two separate verifications (look and responsiveness), there is no concrete action and the expected result cannot be verified.`,
 
-  OUTPUT_FORMAT,
+  OUTPUT_FORMAT_GUI,
   INJECTION_GUARD,
 ].join("\n\n");
 

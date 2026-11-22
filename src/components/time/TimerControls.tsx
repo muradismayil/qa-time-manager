@@ -12,6 +12,8 @@ import {
 } from "@/app/projects/[id]/time-actions";
 import type { TimerState } from "@/lib/checklist/queries";
 import LongEntryDialog from "./LongEntryDialog";
+import { CircleCheck, Pause, Play, Square } from "lucide-react";
+import { Badge } from "@/components/ui";
 
 type Action = "start" | "pause" | "finish";
 type Pending =
@@ -25,7 +27,7 @@ const CALLS: Record<Action, (id: string, opts: TimerOptions) => Promise<TimerRes
 };
 
 const btn =
-  "rounded-md border px-2.5 py-1 text-xs font-medium disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors disabled:opacity-50";
 
 export default function TimerControls({
   moduleId,
@@ -76,33 +78,37 @@ export default function TimerControls({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {state === "finished" && (
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
-          Finished ✓
-        </span>
+        <Badge tone="emerald" icon={CircleCheck}>
+          Finished
+        </Badge>
       )}
       {state === "running" && (
-        <span className="flex items-center gap-1 text-xs font-medium text-emerald-700">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Running
+        <span className="flex items-center gap-1.5 pr-1 text-xs font-medium text-emerald-700">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          Running
         </span>
       )}
       {state === "not-started" && (
-        <button type="button" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`} disabled={busy} onClick={() => run("start")}>
-          ▶ Start
+        <button type="button" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`} disabled={busy} onClick={() => run("start")}>
+          <Play aria-hidden className="h-3.5 w-3.5" /> Start
         </button>
       )}
       {(state === "paused" || state === "finished") && (
-        <button type="button" className={`${btn} border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100`} disabled={busy} onClick={() => run("start")}>
-          ▶ Resume
+        <button type="button" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`} disabled={busy} onClick={() => run("start")}>
+          <Play aria-hidden className="h-3.5 w-3.5" /> Resume
         </button>
       )}
       {state === "running" && (
-        <button type="button" className={`${btn} border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100`} disabled={busy} onClick={() => run("pause")}>
-          ❚❚ Pause
+        <button type="button" className={`${btn} border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100`} disabled={busy} onClick={() => run("pause")}>
+          <Pause aria-hidden className="h-3.5 w-3.5" /> Pause
         </button>
       )}
       {(state === "running" || state === "paused") && (
-        <button type="button" className={`${btn} border-slate-300 bg-white text-slate-700 hover:bg-slate-50`} disabled={busy} onClick={() => run("finish")}>
-          ■ Finish
+        <button type="button" className={`${btn} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`} disabled={busy} onClick={() => run("finish")}>
+          <Square aria-hidden className="h-3 w-3" /> Finish
         </button>
       )}
 

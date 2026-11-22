@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/ToastProvider";
-import { buttonClass } from "@/components/ui";
+import { Trash2 } from "lucide-react";
+import { Button, buttonClass } from "@/components/ui";
 import { deleteProject } from "@/app/projects/actions";
 
 type Props = {
@@ -35,9 +36,9 @@ export default function DeleteProjectDialog({ id, name, version, copiedVersions 
 
   return (
     <>
-      <button type="button" className={buttonClass.danger} onClick={() => setOpen(true)}>
+      <Button variant="dangerOutline" icon={Trash2} onClick={() => setOpen(true)}>
         Delete
-      </button>
+      </Button>
       <Modal open={open} title="Delete project?" onClose={() => !pending && setOpen(false)}>
         <div className="space-y-3 text-sm text-slate-700">
           <p>

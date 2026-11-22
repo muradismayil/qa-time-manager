@@ -2,9 +2,10 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { ChevronDown, ChevronUp, ClipboardList, Layers, LayoutTemplate, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
-import { buttonClass, inputClass } from "@/components/ui";
+import { Badge, Button, EmptyState, IconButton, inputClass } from "@/components/ui";
 import {
   createModule,
   deleteModule,
@@ -56,19 +57,17 @@ export default function ModuleList({ projectId, modules, serverNow }: Props) {
             onChange={(e) => setNewName(e.target.value)}
             aria-invalid={!!addError}
           />
-          {addError && <p className="mt-1 text-sm text-red-600">{addError}</p>}
+          {addError && <p className="mt-1.5 text-sm text-red-600">{addError}</p>}
         </div>
-        <button type="submit" className={buttonClass.primary} disabled={adding}>
+        <Button type="submit" variant="primary" icon={Plus} disabled={adding}>
           {adding ? "Adding…" : "Add module"}
-        </button>
+        </Button>
       </form>
 
       {modules.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          No modules yet. Add the first module (e.g. a page or feature) above.
-        </div>
+        <EmptyState icon={Layers} title="No modules yet" text="Add the first module (e.g. a page or feature) above." />
       ) : (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <ul className="space-y-3">
           {modules.map((m, i) => (
             <ModuleRow
               key={m.id}
@@ -85,20 +84,40 @@ export default function ModuleList({ projectId, modules, serverNow }: Props) {
   );
 }
 
-function ProgressCell({ label, executed, total }: { label: string; executed: number; total: number }) {
+/** Checklist link styled as a button, with its progress inside. */
+function ChecklistButton({
+  href,
+  label,
+  icon: Icon,
+  executed,
+  total,
+}: {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  executed: number;
+  total: number;
+}) {
   const pct = total ? Math.round((executed / total) * 100) : 0;
   return (
-    <div className="w-32">
-      <div className="flex justify-between text-xs text-slate-600">
-        <span>{label}</span>
-        <span className="tabular-nums">
+    <Link
+      href={href}
+      className="group flex min-w-44 flex-1 flex-col gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 transition-colors hover:border-accent-300 hover:bg-accent-50/50 sm:flex-none"
+      aria-label={`${label} checklist — ${executed} of ${total} executed`}
+    >
+      <span className="flex items-center justify-between gap-3 text-sm">
+        <span className="flex items-center gap-1.5 font-medium text-slate-800 group-hover:text-accent-700">
+          <Icon aria-hidden className="h-4 w-4 text-slate-400 group-hover:text-accent-600" />
+          {label}
+        </span>
+        <span className="text-xs text-slate-500 tabular-nums">
           {executed}/{total}
         </span>
-      </div>
-      <div className="mt-1 h-1.5 rounded-full bg-slate-100">
-        <div className="h-1.5 rounded-full bg-slate-700" style={{ width: `${pct}%` }} />
-      </div>
-    </div>
+      </span>
+      <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <span className="block h-full rounded-full bg-accent-500 transition-all" style={{ width: `${pct}%` }} />
+      </span>
+    </Link>
   );
 }
 
@@ -133,16 +152,16 @@ function PlannedEditor({ moduleId, planned }: { moduleId: string; planned: numbe
 
   if (!open)
     return (
-      <button type="button" className="text-xs text-slate-500 underline hover:text-slate-900" onClick={openEditor}>
-        {planned === null ? "Set planned time" : "Edit planned time"}
-      </button>
+      <Button variant="ghost" size="sm" icon={Pencil} onClick={openEditor}>
+        {planned === null ? "Set planned time" : "Edit plan"}
+      </Button>
     );
 
   const small = "w-14 rounded-md border border-slate-300 px-2 py-1 text-xs";
   return (
     <form
       noValidate
-      className="flex flex-wrap items-center gap-1.5 text-xs"
+      className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600"
       onSubmit={(e) => {
         e.preventDefault();
         save({ hours, minutes });
@@ -152,17 +171,17 @@ function PlannedEditor({ moduleId, planned }: { moduleId: string; planned: numbe
       h
       <input aria-label="Planned minutes" inputMode="numeric" className={small} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="0" />
       m
-      <button type="submit" className="rounded-md bg-slate-900 px-2 py-1 font-medium text-white disabled:opacity-50" disabled={busy}>
+      <Button type="submit" variant="primary" size="sm" disabled={busy}>
         Save
-      </button>
+      </Button>
       {planned !== null && (
-        <button type="button" className="underline" disabled={busy} onClick={() => save(null)}>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => save(null)}>
           Clear
-        </button>
+        </Button>
       )}
-      <button type="button" className="underline" onClick={() => setOpen(false)}>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
         Cancel
-      </button>
+      </Button>
       {error && <span className="w-full text-red-600">{error}</span>}
     </form>
   );
@@ -225,83 +244,70 @@ function ModuleRow({
   }
 
   const base = `/projects/${projectId}/modules/${m.id}`;
-  const iconBtn =
-    "rounded border border-slate-200 px-1.5 text-xs text-slate-600 hover:bg-slate-50 disabled:opacity-30";
 
   return (
-    <li className="flex flex-wrap items-center gap-4 px-4 py-3">
-      <div className="flex flex-col gap-0.5">
-        <button type="button" className={iconBtn} disabled={isFirst || pending} onClick={() => onMove("up")} aria-label={`Move ${m.name} up`}>
-          ▲
-        </button>
-        <button type="button" className={iconBtn} disabled={isLast || pending} onClick={() => onMove("down")} aria-label={`Move ${m.name} down`}>
-          ▼
-        </button>
-      </div>
+    <li className="rounded-xl border border-slate-200/80 bg-white shadow-card">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+        <div className="flex flex-col">
+          <IconButton label={`Move ${m.name} up`} icon={ChevronUp} disabled={isFirst || pending} onClick={() => onMove("up")} className="h-6 w-7" />
+          <IconButton label={`Move ${m.name} down`} icon={ChevronDown} disabled={isLast || pending} onClick={() => onMove("down")} className="h-6 w-7" />
+        </div>
 
-      <div className="min-w-48 flex-1">
-        {editing ? (
-          <form onSubmit={onRename} noValidate className="flex items-start gap-2">
-            <div className="flex-1">
-              <input
-                aria-label="Module name"
-                className={inputClass}
-                value={name}
-                autoFocus
-                onChange={(e) => setName(e.target.value)}
-                aria-invalid={!!error}
-              />
-              {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+        <div className="min-w-40 flex-1">
+          {editing ? (
+            <form onSubmit={onRename} noValidate className="flex items-start gap-2">
+              <div className="flex-1">
+                <input
+                  aria-label="Module name"
+                  className={inputClass}
+                  value={name}
+                  autoFocus
+                  onChange={(e) => setName(e.target.value)}
+                  aria-invalid={!!error}
+                />
+                {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+              </div>
+              <Button type="submit" variant="primary" disabled={pending}>
+                Save
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setEditing(false);
+                  setName(m.name);
+                  setError(undefined);
+                }}
+              >
+                Cancel
+              </Button>
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-semibold text-slate-900">{m.name}</h3>
+              {m.failed > 0 && (
+                <Badge tone="red" icon={TriangleAlert}>
+                  {m.failed} failed
+                </Badge>
+              )}
             </div>
-            <button type="submit" className={buttonClass.primary} disabled={pending}>
-              Save
-            </button>
-            <button
-              type="button"
-              className={buttonClass.secondary}
-              onClick={() => {
-                setEditing(false);
-                setName(m.name);
-                setError(undefined);
-              }}
-            >
-              Cancel
-            </button>
-          </form>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-slate-900">{m.name}</span>
-            {m.failed > 0 && (
-              <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">
-                {m.failed} failed
-              </span>
-            )}
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <ChecklistButton href={`${base}/functional`} label="Functional" icon={ClipboardList} {...m.functional} />
+          <ChecklistButton href={`${base}/gui`} label="GUI" icon={LayoutTemplate} {...m.gui} />
+        </div>
+
+        {!editing && (
+          <div className="flex items-center">
+            <IconButton label="Rename module" icon={Pencil} onClick={() => setEditing(true)} />
+            <IconButton label="Delete module" icon={Trash2} tone="danger" onClick={() => setConfirmDelete(true)} />
           </div>
         )}
       </div>
 
-      <ProgressCell label="Functional" {...m.functional} />
-      <ProgressCell label="GUI" {...m.gui} />
-
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Link href={`${base}/functional`} className="font-medium text-slate-900 underline">
-          Functional checklist
-        </Link>
-        <Link href={`${base}/gui`} className="font-medium text-slate-900 underline">
-          GUI checklist
-        </Link>
-        {!editing && (
-          <button type="button" className="text-slate-500 hover:text-slate-900" onClick={() => setEditing(true)}>
-            Rename
-          </button>
-        )}
-        <button type="button" className="text-red-600 hover:text-red-800" onClick={() => setConfirmDelete(true)}>
-          Delete
-        </button>
-      </div>
-
-      {/* Time tracking line */}
-      <div className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 border-t border-dashed border-slate-100 pt-2 pl-9">
+      {/* Time tracking */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-b-xl border-t border-slate-100 bg-slate-50/60 px-4 py-2.5">
         <TimerControls moduleId={m.id} moduleName={m.name} state={m.time.state} />
         <PlanVsActual time={m.time} serverNow={serverNow} />
         <PlannedEditor moduleId={m.id} planned={m.time.plannedMinutes} />

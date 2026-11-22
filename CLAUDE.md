@@ -42,7 +42,7 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 2. **Modules**: each project has modules; each module has a Functional and a
    GUI checklist, each on its own page.
 3. **Checklist items**: text, severity (Critical, Major, Average, Minor,
-   Enhancement), category (Boundary, Edge, Negative, Positive, UI, etc.),
+   Enhancement), category (Functional only: Positive, Negative, Boundary, Edge),
    status (Not run, Pass, Fail, Blocked, Skipped). Blocked/Skipped require a
    short comment; Fail requires an actual result. Items can be edited and added
    manually. Sort by severity (Critical → Enhancement by default), filter by
@@ -213,6 +213,11 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
     via query string) and `GET /api/projects/[id]/export/results`.
   - `/dashboard`: project selector, KPI tiles, 4 SVG charts, insights,
     version comparison (`src/lib/dashboard/`, `src/components/dashboard/`).
+- **Fix round 1 — done.** Redesign (indigo accent, cards, lucide icons,
+  shared UI components), clickable project rows, unsaved-changes guard,
+  form text fixes, hidden "Choose…" placeholders, AI count rule,
+  categories = Functional-only test design techniques
+  (migration `categories_functional_only`).
 
 ## Export / Dashboard rules (Phase 7)
 
@@ -323,6 +328,47 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   in the UI (Blocked ↔ Skipped keeps the comment).
 - Item text 5–300 chars, expected result optional (≤1000), new items Not run.
 - "% executed" = items not in Not run / total.
+- **Category = test design technique, Functional only**: enum Category
+  = POSITIVE, NEGATIVE, BOUNDARY, EDGE. GUI items always have
+  `category = null` (no field, filter, sort or badge on GUI pages; empty in
+  CSV). Functional items may be null from old data → shown as
+  "No category" (filter chip, sorted last, CSV "No category").
+  `validateItemInput(input, checklistType)` requires a category ONLY when
+  adding/editing a Functional item; status changes never check it.
+  AI: per-type JSON schema (`checklistItemsJsonSchema(type)`,
+  `parseGeneratedItems(raw, type)`) — GUI output has no category.
+- AI count rule (both prompts): "Aim for 15–25 items when the description
+  gives enough detail; never fewer than 8."
+- Select placeholders: `<option value="" disabled hidden>Choose…</option>`.
+
+## Design system (Fix round 1)
+
+- Tokens in `src/app/globals.css` (`@theme`): accent scale (indigo) as
+  LITERAL oklch values (Tailwind 4 emits palette vars only when used, so
+  `var(--color-indigo-*)` aliases break), `--shadow-card`, `--shadow-pop`,
+  global `:focus-visible` accent outline.
+- Components in `src/components/ui.tsx`: `Button` (primary, secondary,
+  ghost, danger, dangerOutline; `href` → Link, `download` → <a>),
+  `IconButton` (required label = aria-label + tooltip on hover AND
+  keyboard focus; `tone="danger"` red only on hover/focus), `Badge`,
+  `Card`/`CardHeader`, `PageHeader`, `Breadcrumb`, `EmptyState`,
+  `chipClass`, `inputClass`, `selectClass`, `Field`. Use these — no
+  underlined text links for actions. Icons: `lucide-react` (pinned 1.77.0).
+- Whole-row links use the stretched-link pattern (`after:absolute
+  after:inset-0` on the real <Link>), keyboard: Tab + Enter.
+- Severity/status colors: `SEVERITY_TONE`, `STATUS_STYLE`, `STATUS_BORDER`
+  in `src/lib/checklist/constants.ts`.
+
+## Forms: unsaved changes + Activity
+
+- `useUnsavedChangesGuard(dirty, onDiscard)`
+  (`src/components/UnsavedChangesGuard.tsx`): while dirty, `beforeunload`
+  + a capture-phase click interceptor for internal links (sidebar,
+  breadcrumbs, Cancel via `confirmLeave(href)`) → "Discard unsaved
+  changes?". Browser Back can't be blocked (platform limit).
+- Next 16 keeps hidden pages in React `<Activity>`, so form state survives
+  navigation. `ProjectForm` resets in a `useLayoutEffect` cleanup and
+  after submit; the edit form is keyed by its initial values.
 
 ## Next.js 16 notes (Cache Components is ON)
 
@@ -341,7 +387,8 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - `src/app/projects/actions.ts` — project Server Actions
 - `src/lib/projects/` — `validation.ts`, `version.ts`, `format.ts`, `queries.ts` (server-only)
 - `src/components/projects/` — `ProjectForm`, `NewVersionDialog`, `DeleteProjectDialog`
-- `src/components/ui.tsx` — Field, TypeBadge, button/input classes
+- `src/components/ui.tsx` — design system components (see "Design system")
+- `src/components/UnsavedChangesGuard.tsx` — unsaved-changes guard hook
 - `src/components/ConfirmDialog.tsx` — generic confirm modal
 - `src/components/modules/ModuleList.tsx` — module list on the project page
 - `src/components/checklist/` — `ChecklistScreen` (server), `DescriptionEditor`

@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useToast } from "@/components/ToastProvider";
-import { buttonClass, inputClass } from "@/components/ui";
+import { Button, btn, inputClass } from "@/components/ui";
+import { FileText, Save, Sparkles } from "lucide-react";
 import { generateChecklist, updateModuleDescription } from "@/app/projects/[id]/modules/actions";
 import {
   DESCRIPTION_MAX,
@@ -68,14 +69,15 @@ export default function DescriptionEditor({ moduleId, type, saved }: Props) {
 
   return (
     <>
-      <section className="mt-6 rounded-lg border border-slate-200 bg-white p-5">
-        <label htmlFor="description" className="block text-sm font-medium text-slate-700">
+      <section className="mt-6 rounded-xl border border-slate-200/80 bg-white p-5 shadow-card">
+        <label htmlFor="description" className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+          <FileText aria-hidden className="h-4 w-4 text-accent-600" />
           {label}
         </label>
         <textarea
           id="description"
           rows={5}
-          className={`${inputClass} mt-1 resize-y`}
+          className={`${inputClass} mt-2 resize-y`}
           value={value}
           placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
@@ -88,20 +90,21 @@ export default function DescriptionEditor({ moduleId, type, saved }: Props) {
           </span>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button type="button" className={buttonClass.primary} disabled={!dirty || saving} onClick={onSave}>
+          <Button variant="secondary" icon={Save} disabled={!dirty || saving} onClick={onSave}>
             {saving ? "Saving…" : "Save"}
-          </button>
+          </Button>
           <button
             type="button"
-            className={buttonClass.secondary}
+            className={btn("primary")}
             disabled={!!blockReason || generating}
             onClick={onGenerate}
             aria-describedby="generate-hint"
           >
+            {!generating && <Sparkles aria-hidden className="h-4 w-4" />}
             {generating && (
               <span
                 aria-hidden
-                className="mr-2 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700"
+                className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white"
               />
             )}
             {generating ? "Generating…" : "Generate checklist"}
@@ -113,7 +116,7 @@ export default function DescriptionEditor({ moduleId, type, saved }: Props) {
           </span>
         </div>
         {genError && !generating && (
-          <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+          <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
             {genError}
           </p>
         )}

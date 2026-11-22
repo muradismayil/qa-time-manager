@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useToast } from "@/components/ToastProvider";
-import { buttonClass } from "@/components/ui";
+import { Button } from "@/components/ui";
+import { Sparkles, Square } from "lucide-react";
 import { generateBugReport } from "@/app/projects/[id]/bugs/actions";
 import { bugKey } from "@/lib/bugs/format";
 import type { FailedItemWithoutReport } from "@/lib/bugs/queries";
@@ -61,16 +62,16 @@ export default function BatchGenerate({ items }: { items: FailedItemWithoutRepor
   if (items.length === 0 && !summary) return null;
 
   return (
-    <div className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/40 p-4 text-sm">
+    <div className="mt-4 rounded-xl border border-accent-200 bg-accent-50/50 p-4 text-sm shadow-card">
       <div className="flex flex-wrap items-center gap-3">
         {!running ? (
-          <button type="button" className={buttonClass.primary} onClick={run} disabled={items.length === 0}>
+          <Button variant="primary" icon={Sparkles} onClick={run} disabled={items.length === 0}>
             Generate for all failed items without a report ({items.length})
-          </button>
+          </Button>
         ) : (
-          <button type="button" className={buttonClass.secondary} onClick={() => (stopRef.current = true)}>
+          <Button icon={Square} onClick={() => (stopRef.current = true)}>
             Stop
-          </button>
+          </Button>
         )}
         <span className="text-xs text-slate-500">AI limit: 5 generations per minute — the batch waits automatically.</span>
       </div>

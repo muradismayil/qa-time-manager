@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useState } from "react";
+import { CircleAlert, CircleCheck, X } from "lucide-react";
 
 type ToastKind = "success" | "error";
 type Toast = { id: number; kind: ToastKind; message: string };
@@ -46,20 +47,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role={t.kind === "error" ? "alert" : "status"}
-            className={`pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg ${
-              t.kind === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-red-200 bg-red-50 text-red-900"
-            }`}
+            className="pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-pop"
           >
+            {t.kind === "success" ? (
+              <CircleCheck aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+            )}
             <span className="flex-1">{t.message}</span>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
               aria-label="Dismiss"
-              className="text-current opacity-60 hover:opacity-100"
+              className="rounded text-slate-400 hover:text-slate-700"
             >
-              ×
+              <X aria-hidden className="h-4 w-4" />
             </button>
           </div>
         ))}

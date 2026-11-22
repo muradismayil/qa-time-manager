@@ -17,7 +17,7 @@ import {
 } from "./providers";
 import {
   BUG_REPORT_JSON_SCHEMA,
-  GENERATED_ITEMS_JSON_SCHEMA,
+  checklistItemsJsonSchema,
   InvalidOutputError,
   parseBugReport,
   parseGeneratedItems,
@@ -94,9 +94,9 @@ export async function generateChecklistItems(
 ): Promise<{ provider: ProviderName; items: GeneratedItem[] }> {
   const { provider, result } = await generateWithFallback(
     buildChecklistPrompt(type, ctx),
-    { name: "checklist_items", schema: GENERATED_ITEMS_JSON_SCHEMA },
+    { name: "checklist_items", schema: checklistItemsJsonSchema(type) },
     (raw) => {
-      const { items, dropped } = parseGeneratedItems(raw);
+      const { items, dropped } = parseGeneratedItems(raw, type);
       if (dropped > 0) console.warn(`[ai] checklist_items: dropped ${dropped} invalid/duplicate items`);
       return items;
     },

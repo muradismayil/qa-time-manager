@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/ToastProvider";
-import { Field, buttonClass, inputClass } from "@/components/ui";
+import { Field, buttonClass, inputClass, selectClass } from "@/components/ui";
 import { createItem, updateItem } from "@/app/projects/[id]/modules/actions";
 import {
   CATEGORIES,
@@ -23,7 +23,7 @@ import type { FieldErrors } from "@/lib/projects/validation";
 
 type Props =
   | { mode: "create"; open: boolean; onClose: () => void; moduleId: string; type: ChecklistTypeValue }
-  | { mode: "edit"; open: boolean; onClose: () => void; item: ChecklistItemView };
+  | { mode: "edit"; open: boolean; onClose: () => void; item: ChecklistItemView; type: ChecklistTypeValue };
 
 const emptyItem: ItemFormValues = { text: "", expectedResult: "", severity: "AVERAGE", category: "" };
 
@@ -43,7 +43,7 @@ function ItemForm(props: Props) {
           text: props.item.text,
           expectedResult: props.item.expectedResult ?? "",
           severity: props.item.severity,
-          category: props.item.category,
+          category: props.item.category ?? "",
         }
       : emptyItem,
   );
@@ -57,7 +57,7 @@ function ItemForm(props: Props) {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const v = validateItemInput(values);
+    const v = validateItemInput(values, props.type);
     if (!v.ok) return setErrors(v.fieldErrors);
     setErrors({});
     startTransition(async () => {
@@ -103,10 +103,12 @@ function ItemForm(props: Props) {
           aria-invalid={!!errors.expectedResult}
         />
       </Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div className={`grid gap-4 ${props.type === "FUNCTIONAL" ? "grid-cols-2" : "grid-cols-1 max-w-xs"}`}>
         <Field label="Severity" htmlFor="item-severity" error={errors.severity}>
-          <select id="item-severity" className={inputClass} value={values.severity} onChange={set("severity")} aria-invalid={!!errors.severity}>
-            <option value="">Choose…</option>
+          <select id="item-severity" className={selectClass} value={values.severity} onChange={set("severity")} aria-invalid={!!errors.severity}>
+            <option value="" disabled hidden>
+              Choose…
+            </option>
             {SEVERITIES.map((s) => (
               <option key={s} value={s}>
                 {SEVERITY_LABELS[s]}
@@ -114,9 +116,12 @@ function ItemForm(props: Props) {
             ))}
           </select>
         </Field>
-        <Field label="Category" htmlFor="item-category" error={errors.category}>
-          <select id="item-category" className={inputClass} value={values.category} onChange={set("category")} aria-invalid={!!errors.category}>
-            <option value="">Choose…</option>
+        {props.type === "FUNCTIONAL" && (
+        <Field label="Category (test design technique)" htmlFor="item-category" error={errors.category}>
+          <select id="item-category" className={selectClass} value={values.category} onChange={set("category")} aria-invalid={!!errors.category}>
+            <option value="" disabled hidden>
+              Choose…
+            </option>
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABELS[c]}
@@ -124,6 +129,7 @@ function ItemForm(props: Props) {
             ))}
           </select>
         </Field>
+        )}
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <button type="button" className={buttonClass.secondary} onClick={props.onClose} disabled={pending}>

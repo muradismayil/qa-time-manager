@@ -1,3 +1,5 @@
+import { CircleAlert, Hourglass } from "lucide-react";
+import { CardHeader } from "@/components/ui";
 import type { TimeOverview as Overview } from "@/lib/planner/queries";
 import { formatMinutes, progress } from "@/lib/planner/plan";
 import { formatDate } from "@/lib/projects/format";
@@ -5,7 +7,7 @@ import { formatDate } from "@/lib/projects/format";
 function Stat({ label, value, sub, tone, subTone }: { label: string; value: string; sub?: string; tone?: "red" | "amber"; subTone?: string }) {
   return (
     <div>
-      <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</dt>
+      <dt className="text-xs font-medium text-slate-500">{label}</dt>
       <dd className={`mt-1 text-lg font-semibold tabular-nums ${tone === "red" ? "text-red-700" : tone === "amber" ? "text-amber-700" : "text-slate-900"}`}>
         {value}
       </dd>
@@ -24,14 +26,15 @@ export default function TimeOverview({ overview: o }: { overview: Overview }) {
     days > 1 ? `${days} days` : days === 1 ? "1 day" : days === 0 ? "Due today" : `${-days} days ago`;
 
   return (
-    <section className="mt-6 rounded-lg border border-slate-200 bg-white p-6">
-      <h2 className="text-lg font-semibold">Time overview</h2>
+    <section className="mt-6 rounded-xl border border-slate-200/80 bg-white p-6 shadow-card">
+      <CardHeader title="Time overview" icon={Hourglass} subtitle="Budget, spent time and deadline for this project" />
       {days < 0 && (
-        <p role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+        <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+          <CircleAlert aria-hidden className="h-4 w-4" />
           Deadline passed {-days === 1 ? "1 day" : `${-days} days`} ago ({formatDate(o.deadline)}).
         </p>
       )}
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-3 lg:grid-cols-6">
+      <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3 lg:grid-cols-6">
         <Stat label="Total budget" value={formatMinutes(o.budgetMinutes)} />
         <Stat label="Testing time" value={formatMinutes(o.testingMinutes)} sub="budget − bug reserve" />
         <Stat

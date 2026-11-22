@@ -56,13 +56,13 @@ function ChartFrame({
   children: React.ReactNode;
 }) {
   return (
-    <figure className="rounded-lg border border-slate-200 bg-white p-5">
+    <figure className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-card">
       <figcaption>
         <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
         {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
       </figcaption>
       {empty ? (
-        <p className="mt-4 flex h-40 items-center justify-center rounded-md border border-dashed border-slate-200 text-sm text-slate-500">
+        <p className="mt-4 flex h-40 items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500">
           {emptyText}
         </p>
       ) : (

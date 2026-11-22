@@ -25,11 +25,11 @@ export default function Modal({ open, title, onClose, children }: ModalProps) {
       ref={ref}
       onClose={onClose}
       aria-labelledby="modal-title"
-      className="m-auto w-full max-w-lg rounded-xl p-0 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-full max-w-lg rounded-2xl border border-slate-200 p-0 shadow-pop backdrop:bg-slate-900/50 backdrop:backdrop-blur-[2px]"
     >
       {open && (
         <div className="p-6">
-          <h2 id="modal-title" className="text-lg font-semibold text-slate-900">
+          <h2 id="modal-title" className="text-lg font-semibold tracking-tight text-slate-900">
             {title}
           </h2>
           <div className="mt-4">{children}</div>

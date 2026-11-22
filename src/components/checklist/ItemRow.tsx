@@ -5,16 +5,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/ToastProvider";
-import { buttonClass, inputClass } from "@/components/ui";
+import { Badge, Button, IconButton, buttonClass, inputClass } from "@/components/ui";
+import { Bug, Pencil, Sparkles, Trash2 } from "lucide-react";
 import { deleteItem } from "@/app/projects/[id]/modules/actions";
 import { generateBugReport } from "@/app/projects/[id]/bugs/actions";
 import {
   CATEGORY_LABELS,
-  SEVERITY_BADGE,
+  NO_CATEGORY_LABEL,
+  SEVERITY_TONE,
   SEVERITY_LABELS,
   STATUSES,
   STATUS_LABELS,
+  STATUS_BORDER,
   STATUS_STYLE,
+  type ChecklistTypeValue,
   type ChecklistItemView,
   type StatusValue,
 } from "@/lib/checklist/constants";
@@ -29,6 +33,7 @@ import ItemFormDialog from "./ItemFormDialog";
 
 type Props = {
   projectId: string;
+  checklistType: ChecklistTypeValue;
   item: ChecklistItemView;
   onChangeStatus: (id: string, data: StatusData, opts?: { deleteReport?: boolean }) => void;
 };
@@ -58,7 +63,7 @@ function willClear(item: ChecklistItemView, next: StatusValue): boolean {
 /** Would switching to `next` delete the bug report? */
 const willDeleteReport = (item: ChecklistItemView, next: StatusValue) => !!item.bugReport && next !== "FAIL";
 
-export default function ItemRow({ projectId, item, onChangeStatus }: Props) {
+export default function ItemRow({ projectId, checklistType, item, onChangeStatus }: Props) {
   const toast = useToast();
   const router = useRouter();
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -126,43 +131,40 @@ export default function ItemRow({ projectId, item, onChangeStatus }: Props) {
   const canGenerate = item.status === "FAIL" && !!item.actualResult?.trim() && !item.bugReport;
 
   return (
-    <li className="px-4 py-3">
+    <li className={`rounded-xl border border-l-4 border-slate-200/80 bg-white px-4 py-3.5 shadow-card ${STATUS_BORDER[shownStatus]}`}>
       <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-60 flex-1">
-          <p className="text-sm text-slate-900">{item.text}</p>
+          <p className="text-sm font-semibold text-slate-900">{item.text}</p>
           {item.expectedResult && (
-            <p className="mt-1 text-xs text-slate-500">
-              <span className="font-medium">Expected:</span> {item.expectedResult}
+            <p className="mt-1 text-sm text-slate-500">
+              <span className="text-slate-400">Expected:</span> {item.expectedResult}
             </p>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SEVERITY_BADGE[item.severity]}`}>
-              {SEVERITY_LABELS[item.severity]}
-            </span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-              {CATEGORY_LABELS[item.category]}
-            </span>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <Badge tone={SEVERITY_TONE[item.severity]}>{SEVERITY_LABELS[item.severity]}</Badge>
+            {/* Category = test design technique, Functional only */}
+            {checklistType === "FUNCTIONAL" &&
+              (item.category ? (
+                <Badge tone="gray">{CATEGORY_LABELS[item.category]}</Badge>
+              ) : (
+                <Badge tone="outline">{NO_CATEGORY_LABEL}</Badge>
+              ))}
             {item.bugReport && (
               <Link
                 href={`/projects/${projectId}/bugs/${item.bugReport.id}`}
-                className={`rounded-full px-2 py-0.5 text-xs font-medium hover:underline ${BUG_STATUS_BADGE[item.bugReport.status]}`}
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5 hover:brightness-95 ${BUG_STATUS_BADGE[item.bugReport.status]}`}
               >
+                <Bug aria-hidden className="h-3 w-3" />
                 {bugKey(item.bugReport.number)} · {BUG_STATUS_LABELS[item.bugReport.status]}
               </Link>
             )}
-            <button type="button" className="text-xs text-slate-500 hover:text-slate-900" onClick={() => setEditing(true)}>
-              Edit
-            </button>
-            <button type="button" className="text-xs text-red-600 hover:text-red-800" onClick={() => setConfirmDelete(true)}>
-              Delete
-            </button>
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-2">
+        <div className="flex items-center gap-1">
           <select
             aria-label="Status"
-            className={`rounded-md border px-2 py-1.5 text-sm font-medium ${STATUS_STYLE[shownStatus]}`}
+            className={`rounded-lg border py-1.5 pr-7 pl-2.5 text-sm font-medium shadow-sm ${STATUS_STYLE[shownStatus]}`}
             value={shownStatus}
             onChange={(e) => onSelect(e.target.value as StatusValue)}
           >
@@ -172,18 +174,18 @@ export default function ItemRow({ projectId, item, onChangeStatus }: Props) {
               </option>
             ))}
           </select>
-          {canGenerate && !draft && (
-            <button
-              type="button"
-              className="rounded-md border border-indigo-300 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-800 hover:bg-indigo-100 disabled:opacity-60"
-              onClick={onGenerate}
-              disabled={generating}
-            >
-              {generating ? "Generating…" : "Generate bug report"}
-            </button>
-          )}
+          <IconButton label="Edit item" icon={Pencil} onClick={() => setEditing(true)} />
+          <IconButton label="Delete item" icon={Trash2} tone="danger" onClick={() => setConfirmDelete(true)} />
         </div>
       </div>
+
+      {canGenerate && !draft && (
+        <div className="mt-3">
+          <Button size="sm" variant="primary" icon={Sparkles} onClick={onGenerate} disabled={generating}>
+            {generating ? "Generating…" : "Generate bug report"}
+          </Button>
+        </div>
+      )}
 
       {/* Saved field */}
       {!draft && item.status === "FAIL" && item.actualResult && (
@@ -200,7 +202,7 @@ export default function ItemRow({ projectId, item, onChangeStatus }: Props) {
 
       {/* Required field for Fail / Blocked / Skipped */}
       {draft && (
-        <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3">
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
           <label htmlFor={`draft-${item.id}`} className="block text-xs font-medium text-slate-700">
             {draft.status === "FAIL" ? "Actual result (required)" : "Comment (required)"}
           </label>
@@ -291,7 +293,7 @@ export default function ItemRow({ projectId, item, onChangeStatus }: Props) {
         <p>This item (and its bug report, if any) will be permanently deleted.</p>
       </ConfirmDialog>
 
-      <ItemFormDialog mode="edit" open={editing} onClose={() => setEditing(false)} item={item} />
+      <ItemFormDialog mode="edit" open={editing} onClose={() => setEditing(false)} item={item} type={checklistType} />
     </li>
   );
 }
@@ -309,12 +311,12 @@ function SavedField({
 }) {
   return (
     <div
-      className={`mt-2 rounded-md px-3 py-2 text-xs ${
-        tone === "red" ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"
+      className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
+        tone === "red" ? "border-red-100 bg-red-50/70 text-red-900" : "border-amber-100 bg-amber-50/70 text-amber-900"
       }`}
     >
       <span className="font-medium">{label}:</span> <span className="whitespace-pre-wrap">{text}</span>{" "}
-      <button type="button" className="ml-1 underline" onClick={onEdit}>
+      <button type="button" className="ml-1 text-xs font-medium underline-offset-2 hover:underline" onClick={onEdit}>
         Edit
       </button>
     </div>
