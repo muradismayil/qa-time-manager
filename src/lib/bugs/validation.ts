@@ -89,12 +89,13 @@ export function readyRuleResults(r: {
   const summary = r.summary.trim();
   const steps = r.steps.map((s) => s.trim()).filter(Boolean);
   return [
-    { rule: `Summary is ${SUMMARY_MIN}–${SUMMARY_MAX} characters (now ${summary.length})`, ok: summary.length >= SUMMARY_MIN && summary.length <= SUMMARY_MAX },
-    { rule: 'Summary contains at least one ": " separator', ok: summary.includes(": ") },
-    { rule: `At least 2 steps (now ${steps.length})`, ok: steps.length >= 2 },
-    { rule: 'Step 1 starts with "Open"', ok: (steps[0] ?? "").startsWith("Open") },
-    { rule: "Actual result is not empty", ok: r.actual.trim().length > 0 },
-    { rule: "Expected result is not empty", ok: r.expected.trim().length > 0 },
+    // QA wording, no character counts (limits stay internal).
+    { rule: "Summary follows the 'Where: What: When' format", ok: summary.includes(": ") },
+    { rule: "Summary is not too short or too long", ok: summary.length >= SUMMARY_MIN && summary.length <= SUMMARY_MAX },
+    { rule: "At least 2 steps to reproduce", ok: steps.length >= 2 },
+    { rule: "First step opens the application", ok: (steps[0] ?? "").startsWith("Open") },
+    { rule: "Actual result is filled in", ok: r.actual.trim().length > 0 },
+    { rule: "Expected result is filled in", ok: r.expected.trim().length > 0 },
   ];
 }
 

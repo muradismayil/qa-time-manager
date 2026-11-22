@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { touchProject } from "@/lib/projects/touch";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/app/projects/actions";
@@ -77,6 +78,7 @@ export async function createModule(
       data: { projectId, name: v.data, position: (last._max.position ?? -1) + 1 },
       select: { id: true, name: true },
     });
+    await touchProject({ projectId });
     refresh();
     return { ok: true, ...created };
   } catch (e) {
@@ -99,6 +101,7 @@ export async function renameModule(
     if (await nameTaken(mod.projectId, v.data, moduleId))
       return { ok: false, fieldErrors: { name: moduleDuplicateMessage(v.data) } };
     await prisma.module.update({ where: { id: moduleId }, data: { name: v.data } });
+    await touchProject({ projectId: mod.projectId });
     refresh();
     return { ok: true, name: v.data };
   } catch (e) {
@@ -115,8 +118,9 @@ export async function deleteModule(
   try {
     const deleted = await prisma.module.delete({
       where: { id: moduleId },
-      select: { name: true, _count: { select: { checklistItems: true } } },
+      select: { name: true, projectId: true, _count: { select: { checklistItems: true } } },
     });
+    await touchProject({ projectId: deleted.projectId });
     refresh();
     return { ok: true, name: deleted.name, itemCount: deleted._count.checklistItems };
   } catch (e) {
@@ -153,6 +157,7 @@ export async function moveModule(
       return true;
     });
     if (!moved) return { ok: false, error: MODULE_NOT_FOUND };
+    await touchProject({ moduleId });
     refresh();
     return { ok: true };
   } catch (e) {
@@ -177,6 +182,7 @@ export async function updateModuleDescription(
           ? { functionalDescription: v.data }
           : { guiDescription: v.data },
     });
+    await touchProject({ moduleId });
     refresh();
     return { ok: true };
   } catch (e) {
@@ -212,6 +218,7 @@ export async function createItem(
       },
       select: { id: true },
     });
+    await touchProject({ moduleId });
     refresh();
     return { ok: true, id: item.id };
   } catch (e) {
@@ -228,6 +235,7 @@ export async function updateItem(itemId: unknown, input: unknown): Promise<Actio
     const v = validateItemInput(input, current.checklistType);
     if (!v.ok) return { ok: false, fieldErrors: v.fieldErrors };
     await prisma.checklistItem.update({ where: { id: itemId }, data: v.data });
+    await touchProject({ itemId });
     refresh();
     return { ok: true };
   } catch (e) {
@@ -238,7 +246,8 @@ export async function updateItem(itemId: unknown, input: unknown): Promise<Actio
 export async function deleteItem(itemId: unknown): Promise<ActionResult> {
   if (!isId(itemId)) return { ok: false, error: ITEM_NOT_FOUND };
   try {
-    await prisma.checklistItem.delete({ where: { id: itemId } });
+    const removed = await prisma.checklistItem.delete({ where: { id: itemId }, select: { moduleId: true } });
+    await touchProject({ moduleId: removed.moduleId });
     refresh();
     return { ok: true };
   } catch (e) {
@@ -290,6 +299,7 @@ export async function setItemStatus(
     } else {
       await prisma.checklistItem.update({ where: { id: itemId }, data: v.data });
     }
+    await touchProject({ itemId });
     refresh();
     return { ok: true };
   } catch (e) {
@@ -394,6 +404,7 @@ export async function addGeneratedItems(
       return created.count;
     });
     if (count === null) return { ok: false, error: MODULE_NOT_FOUND };
+    await touchProject({ moduleId });
     refresh();
     return { ok: true, count };
   } catch (e) {

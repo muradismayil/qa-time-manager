@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { touchProject } from "@/lib/projects/touch";
 import { LONG_ENTRY_MINUTES } from "@/lib/planner/config";
 import { findOpenEntry, runLocked } from "@/lib/timers/core";
 
@@ -23,7 +24,10 @@ export async function POST(request: Request) {
     await tx.timeEntry.update({ where: { id: open.id }, data: { endedAt: now } });
     return { stopped: true, long: false };
   });
-  if (result.ok && result.stopped) revalidatePath("/", "layout");
+  if (result.ok && result.stopped) {
+    await touchProject({ reportId });
+    revalidatePath("/", "layout");
+  }
   return NextResponse.json(result.ok ? { ok: true, stopped: result.stopped, long: result.long } : { ok: false }, {
     status: result.ok ? 200 : 500,
   });

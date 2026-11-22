@@ -5,6 +5,7 @@ export const metadata: Metadata = { title: "Functional checklist · QA Time Mana
 
 export default function FunctionalChecklistPage({
   params,
+  searchParams,
 }: PageProps<"/projects/[id]/modules/[moduleId]/functional">) {
-  return <ChecklistScreen params={params} type="FUNCTIONAL" />;
+  return <ChecklistScreen params={params} searchParams={searchParams} type="FUNCTIONAL" />;
 }

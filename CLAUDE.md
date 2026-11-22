@@ -179,6 +179,15 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   generation (`parseBugReport`, `firstStepFor`).
 - Ready rules (`readyRuleResults`): summary 15–150 chars, contains ": ",
   ≥2 steps, step 1 starts with "Open", actual + expected not empty.
+  Labels are QA wording without counts ("Summary follows the 'Where: What:
+  When' format", "Summary is not too short or too long", "At least 2 steps
+  to reproduce", "First step opens the application", "Actual/Expected
+  result is filled in"); the same labels appear when Ready/Reported is
+  refused ("Not ready yet — these rules fail:"). The panel shows only while
+  a rule fails; otherwise a small "Ready to submit" indicator.
+- AI actual/expected: rewritten as complete bug-report sentences
+  (subject + what happens + when), every fact kept, none added; missing
+  subject/"when" come from the failed check and steps.
 - Status: Draft (may be incomplete) → Ready (rules pass) → Reported (from
   Ready). Back to Draft always allowed. Editing Ready/Reported keeps the
   status but must keep passing the Ready rules; Reported shows a warning.
@@ -218,6 +227,31 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   form text fixes, hidden "Choose…" placeholders, AI count rule,
   categories = Functional-only test design techniques
   (migration `categories_functional_only`).
+- **Fix round 2 — done.** Ready rules wording/panel, AI result rewrite,
+  bug editor origin navigation, clickable bug list rows, checklist deep
+  link, dashboard default counts activity (`touchProject`).
+
+## Navigation rules (Fix round 2)
+
+- Bug editor origin: `?from=checklist` (set by the ItemRow bug badge and
+  Generate; kept by the editor's replace() calls) → breadcrumb
+  Projects / Project vX / Module / Functional|GUI / BUG-N and "← Back to
+  <Module> · <Type> checklist". Otherwise (bug list, direct link, timer
+  badge, duplicate link) → Projects / Project vX / Bug reports / BUG-N and
+  "← Back to bug reports". Close goes to the same target.
+- BugEditor uses `useUnsavedChangesGuard` (links, Close, tab close);
+  discard resets the fields to the saved data.
+- Checklist deep link `?item=<id>` (failed-check link and the checklist
+  back target): filters that would hide the item are cleared with a note
+  "Filters cleared to show BUG-N's item", the row scrolls into view and is
+  highlighted ~2 s (starts when the row is actually visible), then `?item`
+  is removed with replace().
+- Bug list rows use the stretched-link pattern; the Jira cell is
+  `relative z-10` so Copy buttons don't open the report.
+- `touchProject(target)` (`src/lib/projects/touch.ts`) sets
+  `Project.updatedAt` after every mutation inside a project (modules,
+  items, status, bug reports, plan, timers, beacon stop). Read-only actions
+  don't touch it.
 
 ## Export / Dashboard rules (Phase 7)
 
@@ -237,7 +271,8 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
   testing/bug time from `getProjectTime()` (same as project page);
   avg time per bug report = BUG_REPORTING minutes of reports with tracked
   time ÷ number of those reports.
-- Dashboard default project = most recently updated (`Project.updatedAt`);
+- Dashboard default project = most recently updated (`Project.updatedAt`,
+  touched on any activity inside the project via `touchProject`);
   `?project=<id>` selects another. Versions sorted with `compareVersions`.
 - Charts are hand-written SVG server components (`charts.tsx`): bars ≤ 24px,
   rounded data end, hairline grid, value labels, native `<title>` tooltips,

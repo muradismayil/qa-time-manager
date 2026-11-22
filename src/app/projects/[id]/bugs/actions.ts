@@ -11,6 +11,7 @@ import { environmentSnapshot } from "@/lib/bugs/format";
 import { failingRules, validateDraft } from "@/lib/bugs/validation";
 import { bugDescriptionText, bugSummaryText } from "@/lib/bugs/export";
 import { duplicatesFor } from "@/lib/bugs/queries";
+import { touchProject } from "@/lib/projects/touch";
 import type { DuplicateMatch } from "@/lib/bugs/similarity";
 import {
   Fail,
@@ -130,6 +131,7 @@ export async function generateBugReport(itemId: unknown): Promise<GenerateBugRes
     });
 
     const duplicates = await duplicatesFor(project.id, saved.id, { summary: report.summary, actual: report.actual });
+    await touchProject({ projectId: project.id });
     refreshAll();
     return { ok: true, ...saved, provider, duplicates };
   } catch (e) {
@@ -143,7 +145,7 @@ export async function generateBugReport(itemId: unknown): Promise<GenerateBugRes
 
 export type SaveBugResult =
   | { ok: true; status: "DRAFT" | "READY" | "REPORTED"; duplicates: DuplicateMatch[] }
-  | { ok: false; error: string; rules?: string[] };
+  | { ok: false; error: string; rules?: string[]; readyRulesFailed?: boolean };
 
 /**
  * Saves edits (Draft may be incomplete). Ready requires all Ready rules;
@@ -177,8 +179,9 @@ export async function saveBugReport(
       if (failing.length)
         return {
           ok: false,
-          error: `Cannot be ${next === "READY" ? "Ready" : "Reported"}: ${failing[0]}`,
+          error: `Cannot mark as ${next === "READY" ? "Ready" : "Reported to Jira"} — ${failing.length} ${failing.length === 1 ? "rule fails" : "rules fail"}`,
           rules: failing,
+          readyRulesFailed: true,
         };
     }
 
@@ -190,6 +193,7 @@ export async function saveBugReport(
       summary: v.data.summary,
       actual: v.data.actual,
     });
+    await touchProject({ projectId: current.projectId });
     refreshAll();
     return { ok: true, status: next, duplicates };
   } catch (e) {
@@ -216,6 +220,7 @@ export async function resolveSeveritySuggestion(
       where: { id: reportId },
       data: { severity, aiSuggestedSeverity: null, aiSeverityReason: null },
     });
+    await touchProject({ reportId });
     refreshAll();
     return { ok: true, severity };
   } catch (e) {
@@ -260,7 +265,10 @@ export async function startBugTimer(reportId: unknown, opts: TimerOptions = {}):
     });
     return { pausedMessage: paused, pausedTesting };
   });
-  if (result.ok) refreshAll();
+  if (result.ok) {
+    await touchProject({ reportId });
+    refreshAll();
+  }
   return result;
 }
 
@@ -272,7 +280,10 @@ export async function stopBugTimer(reportId: unknown, opts: TimerOptions = {}): 
     if (open) await closeEntry(tx, open, now, "current", opts?.confirmedMinutes);
     return {};
   });
-  if (result.ok) refreshAll();
+  if (result.ok) {
+    await touchProject({ reportId });
+    refreshAll();
+  }
   return result;
 }
 
@@ -327,8 +338,9 @@ export async function markBugReported(reportId: unknown): Promise<{ ok: true } |
     if (r.status === "REPORTED") return { ok: true };
     if (r.status !== "READY") return { ok: false, error: "Mark the report as Ready before reporting it to Jira" };
     const failing = failingRules(r);
-    if (failing.length) return { ok: false, error: `Cannot be Reported: ${failing[0]}` };
+    if (failing.length) return { ok: false, error: `Not ready yet — these rules fail: ${failing.join("; ")}` };
     await prisma.bugReport.update({ where: { id: reportId }, data: { status: "REPORTED" } });
+    await touchProject({ reportId });
     refreshAll();
     return { ok: true };
   } catch (e) {

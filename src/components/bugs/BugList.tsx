@@ -120,14 +120,15 @@ export default function BugList({ projectId, bugs }: { projectId: string; bugs: 
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visible.map((b) => (
-                <tr key={b.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-mono text-xs whitespace-nowrap">
-                    <Link href={`/projects/${projectId}/bugs/${b.id}`} className="font-medium text-slate-900 hover:text-accent-700">
-                      {bugKey(b.number)}
-                    </Link>
-                  </td>
+                // Whole row opens the report (stretched link on the summary);
+                // the Jira cell sits above the overlay so Copy stays clickable.
+                <tr key={b.id} className="group relative cursor-pointer hover:bg-slate-50">
+                  <td className="px-4 py-3 font-mono text-xs font-medium whitespace-nowrap text-slate-900">{bugKey(b.number)}</td>
                   <td className="px-4 py-3">
-                    <Link href={`/projects/${projectId}/bugs/${b.id}`} className="text-slate-900 hover:text-accent-700">
+                    <Link
+                      href={`/projects/${projectId}/bugs/${b.id}`}
+                      className="stretched-link text-slate-900 group-hover:text-accent-700 after:absolute after:inset-0 after:content-['']"
+                    >
                       {b.summary || <span className="text-slate-400 italic">No summary</span>}
                     </Link>
                   </td>
@@ -138,7 +139,7 @@ export default function BugList({ projectId, bugs }: { projectId: string; bugs: 
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ring-black/5 ${BUG_STATUS_BADGE[b.status]}`}>{BUG_STATUS_LABELS[b.status]}</span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="relative z-10 px-4 py-3">
                     <CopyButtons reportId={b.id} />
                   </td>
                 </tr>

@@ -46,14 +46,23 @@ export function StepsEditor({ steps, onChange }: { steps: string[]; onChange: (s
   );
 }
 
-/** Live ✓/✗ list of the Ready rules. */
+/**
+ * Live ✓/✗ list of the Ready rules — shown only while a rule fails;
+ * when all pass, just a small "Ready to submit" indicator.
+ */
 export function ReadyChecklist({ rules }: { rules: ReadyRule[] }) {
-  const allOk = rules.every((r) => r.ok);
+  if (rules.every((r) => r.ok))
+    return (
+      <p role="status" className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm font-medium text-emerald-800">
+        <CircleCheck aria-hidden className="h-4 w-4 text-emerald-600" />
+        Ready to submit
+      </p>
+    );
   return (
-    <div className={`rounded-xl border p-4 text-sm shadow-card ${allOk ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200/80 bg-white"}`}>
+    <div className="rounded-xl border border-slate-200/80 bg-white p-4 text-sm shadow-card">
       <p className="flex items-center gap-1.5 font-semibold text-slate-800">
-        <ListChecks aria-hidden className={`h-4 w-4 ${allOk ? "text-emerald-600" : "text-slate-400"}`} />
-        {allOk ? "Ready rules: all passed" : "Ready rules"}
+        <ListChecks aria-hidden className="h-4 w-4 text-slate-400" />
+        Before marking as Ready
       </p>
       <ul className="mt-2.5 space-y-1.5">
         {rules.map((r) => (

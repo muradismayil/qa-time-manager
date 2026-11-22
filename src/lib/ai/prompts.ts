@@ -260,8 +260,8 @@ export function buildBugReportPrompt(ctx: BugPromptContext): Prompt {
 
     // TECHNIQUE: clear rules — results and optional fields
     `Result and field rules:
-- Actual result: describe exactly what happens, based on the given actual result.
-- Expected result: say what should happen. If the requirement/description states it, quote that requirement.
+- Rewrite the tester's actual result as a clear, complete sentence in bug report style (subject + what happens + when), e.g. 'shows NaN' → 'The cart's total calorie value displays NaN kcal after a sauce is added.' Keep every fact, do not add facts. Do the same for the expected result.
+- When the tester's text leaves out the subject or the "when", take them from the failed check and the steps (e.g. "after the Save button is clicked") — these are known facts, not invented ones.
 - Preconditions and Additional information: fill them only when really needed to reproduce or understand the bug; otherwise return empty strings.
 - Do not invent facts that are not in the actual result or the description: no invented numbers, messages, error codes, causes or environments.
 - Write everything in English.`,

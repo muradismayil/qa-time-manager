@@ -17,21 +17,25 @@ import DescriptionEditor from "./DescriptionEditor";
 import ChecklistView from "./ChecklistView";
 
 type Params = Promise<{ id: string; moduleId: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+type ScreenProps = { params: Params; searchParams: SearchParams; type: ChecklistTypeValue };
 
 /** Shared server component for the Functional and GUI checklist pages. */
-export default function ChecklistScreen({ params, type }: { params: Params; type: ChecklistTypeValue }) {
+export default function ChecklistScreen({ params, searchParams, type }: ScreenProps) {
   return (
     <section className="max-w-5xl">
       <Suspense fallback={<p className="text-sm text-slate-400">Loading checklist…</p>}>
-        <ChecklistContent params={params} type={type} />
+        <ChecklistContent params={params} searchParams={searchParams} type={type} />
       </Suspense>
     </section>
   );
 }
 
-async function ChecklistContent({ params, type }: { params: Params; type: ChecklistTypeValue }) {
+async function ChecklistContent({ params, searchParams, type }: ScreenProps) {
   await connection();
-  const { id, moduleId } = await params;
+  const [{ id, moduleId }, query] = await Promise.all([params, searchParams]);
+  // Deep link from a bug report: ?item=<id> → scroll to + highlight the item.
+  const focusItemId = typeof query.item === "string" ? query.item : null;
   const data = await getChecklistPage(id, moduleId, type);
   if (!data) notFound();
   const time = await getModuleTime(moduleId);
@@ -88,7 +92,7 @@ async function ChecklistContent({ params, type }: { params: Params; type: Checkl
       )}
 
       <DescriptionEditor key={`${module.id}-${type}`} moduleId={module.id} type={type} saved={description} />
-      <ChecklistView projectId={project.id} moduleId={module.id} type={type} items={items} />
+      <ChecklistView projectId={project.id} moduleId={module.id} type={type} items={items} focusItemId={focusItemId} />
     </>
   );
 }

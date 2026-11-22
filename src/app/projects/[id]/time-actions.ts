@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { touchProject } from "@/lib/projects/touch";
 import { prisma } from "@/lib/prisma";
 import type { ActionResult } from "@/app/projects/actions";
 import { computeProjectPlan } from "@/lib/planner/queries";
@@ -59,6 +60,7 @@ export async function applyPlan(projectId: unknown): Promise<ActionResult<{ plan
         prisma.module.update({ where: { id: r.id }, data: { plannedMinutes: r.newPlanned } }),
       ),
     );
+    await touchProject({ projectId });
     refreshAll();
     return { ok: true, plan };
   } catch (e) {
@@ -87,6 +89,7 @@ export async function setPlannedMinutes(
   }
   try {
     await prisma.module.update({ where: { id: moduleId }, data: { plannedMinutes: planned } });
+    await touchProject({ moduleId });
     refreshAll();
     return { ok: true, plannedMinutes: planned };
   } catch (e) {
@@ -109,10 +112,14 @@ export type TimerResult =
 
 async function timerAction(
   name: string,
+  moduleId: unknown,
   fn: (tx: Tx, now: Date) => Promise<{ pausedMessage?: string }>,
 ): Promise<TimerResult> {
   const result = await runLocked(name, fn);
-  if (result.ok) refreshAll();
+  if (result.ok) {
+    if (typeof moduleId === "string") await touchProject({ moduleId });
+    refreshAll();
+  }
   return result;
 }
 
@@ -123,7 +130,7 @@ async function timerAction(
  */
 export async function startTimer(moduleId: unknown, opts: TimerOptions = {}): Promise<TimerResult> {
   if (!isId(moduleId)) return { ok: false, error: MODULE_NOT_FOUND };
-  return timerAction("startTimer", async (tx, now) => {
+  return timerAction("startTimer", moduleId, async (tx, now) => {
     const mod = await tx.module.findUnique({ where: { id: moduleId }, select: { id: true } });
     if (!mod) throw new Fail(MODULE_NOT_FOUND);
 
@@ -143,7 +150,7 @@ export async function startTimer(moduleId: unknown, opts: TimerOptions = {}): Pr
 
 export async function pauseTimer(moduleId: unknown, opts: TimerOptions = {}): Promise<TimerResult> {
   if (!isId(moduleId)) return { ok: false, error: MODULE_NOT_FOUND };
-  return timerAction("pauseTimer", async (tx, now) => {
+  return timerAction("pauseTimer", moduleId, async (tx, now) => {
     const open = await findOpenEntry(tx, { moduleId, kind: "TESTING" });
     if (!open) throw new Fail("The timer is not running for this module");
     await closeEntry(tx, open, now, "current", opts?.confirmedMinutes);
@@ -154,7 +161,7 @@ export async function pauseTimer(moduleId: unknown, opts: TimerOptions = {}): Pr
 /** Closes the open TESTING entry of the module and marks it finished. */
 export async function finishModule(moduleId: unknown, opts: TimerOptions = {}): Promise<TimerResult> {
   if (!isId(moduleId)) return { ok: false, error: MODULE_NOT_FOUND };
-  return timerAction("finishModule", async (tx, now) => {
+  return timerAction("finishModule", moduleId, async (tx, now) => {
     const mod = await tx.module.findUnique({
       where: { id: moduleId },
       select: { _count: { select: { checklistItems: { where: { status: "NOT_RUN" } } } } },

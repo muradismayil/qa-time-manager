@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
-import { ArrowUpDown, Filter, ListChecks, Plus, SearchX, Tag, X } from "lucide-react";
+import { ArrowUpDown, Filter, Info, ListChecks, Plus, SearchX, Tag, X } from "lucide-react";
 import { Button, EmptyState, chipClass, selectClass } from "@/components/ui";
 import { setItemStatus } from "@/app/projects/[id]/modules/actions";
 import {
@@ -20,16 +21,26 @@ import {
   type StatusValue,
 } from "@/lib/checklist/constants";
 import type { StatusData } from "@/lib/checklist/validation";
+import { bugKey } from "@/lib/bugs/format";
 import ItemFormDialog from "./ItemFormDialog";
 import ItemRow from "./ItemRow";
 
-type Props = { projectId: string; moduleId: string; type: ChecklistTypeValue; items: ChecklistItemView[] };
+type Props = {
+  projectId: string;
+  moduleId: string;
+  type: ChecklistTypeValue;
+  items: ChecklistItemView[];
+  /** ?item=<id> deep link (from a bug report). */
+  focusItemId?: string | null;
+};
 
 type StatusUpdate = StatusData & { id: string; deleteReport?: boolean };
 type CategoryFilter = CategoryValue | "NONE";
 
-export default function ChecklistView({ projectId, moduleId, type, items }: Props) {
+export default function ChecklistView({ projectId, moduleId, type, items, focusItemId = null }: Props) {
   const toast = useToast();
+  const router = useRouter();
+  const pathname = usePathname();
   const [, startTransition] = useTransition();
 
   // Optimistic status: applied instantly, dropped automatically when the
@@ -51,6 +62,56 @@ export default function ChecklistView({ projectId, moduleId, type, items }: Prop
   const functional = type === "FUNCTIONAL";
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter[]>([]);
   const [adding, setAdding] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [filtersNote, setFiltersNote] = useState<string | null>(null);
+
+  // Deep link: clear filters that would hide the item, scroll to it,
+  // highlight it for ~2 s, then drop ?item from the URL (no re-trigger).
+  // State is adjusted while rendering when the prop changes (React's
+  // "storing information from previous renders" pattern).
+  const [handledFocus, setHandledFocus] = useState<string | null>(null);
+  if (focusItemId !== handledFocus) {
+    setHandledFocus(focusItemId);
+    const item = focusItemId ? items.find((i) => i.id === focusItemId) : undefined;
+    if (item) {
+      const hidden =
+        (statusFilter.length > 0 && !statusFilter.includes(item.status)) ||
+        (functional && categoryFilter.length > 0 && !categoryFilter.includes(item.category ?? "NONE"));
+      if (hidden) {
+        setStatusFilter([]);
+        setCategoryFilter([]);
+        setFiltersNote(`Filters cleared to show ${item.bugReport ? `${bugKey(item.bugReport.number)}'s` : "the linked"} item`);
+      }
+      setHighlightId(item.id);
+    }
+  }
+  useEffect(() => {
+    if (focusItemId) router.replace(pathname, { scroll: false });
+  }, [focusItemId, pathname, router]);
+  useEffect(() => {
+    if (!highlightId) return;
+    // Streamed content can be committed before it is revealed: wait until
+    // the row is actually visible, then scroll and start the 2 s highlight.
+    let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    const tick = () => {
+      const el = document.getElementById(`item-${highlightId}`);
+      if (el && el.getClientRects().length > 0) {
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        timer = setTimeout(() => setHighlightId(null), 2000);
+      } else if (tries++ < 600) {
+        frame = requestAnimationFrame(tick);
+      } else {
+        setHighlightId(null);
+      }
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [highlightId]);
 
   function changeStatus(id: string, data: StatusData, opts: { deleteReport?: boolean } = {}) {
     startTransition(async () => {
@@ -139,7 +200,10 @@ export default function ChecklistView({ projectId, moduleId, type, items }: Prop
               type="button"
               aria-pressed={statusFilter.includes(s)}
               className={chip(statusFilter.includes(s))}
-              onClick={() => setStatusFilter((l) => toggle(l, s))}
+              onClick={() => {
+                setStatusFilter((l) => toggle(l, s));
+                setFiltersNote(null);
+              }}
             >
               {STATUS_LABELS[s]}
             </button>
@@ -156,7 +220,10 @@ export default function ChecklistView({ projectId, moduleId, type, items }: Prop
                 type="button"
                 aria-pressed={categoryFilter.includes(c)}
                 className={chip(categoryFilter.includes(c))}
-                onClick={() => setCategoryFilter((l) => toggle(l, c))}
+                onClick={() => {
+                  setCategoryFilter((l) => toggle(l, c));
+                  setFiltersNote(null);
+                }}
               >
                 {c === "NONE" ? NO_CATEGORY_LABEL : CATEGORY_LABELS[c]}
               </button>
@@ -178,6 +245,16 @@ export default function ChecklistView({ projectId, moduleId, type, items }: Prop
         )}
       </div>
 
+      {filtersNote && (
+        <p role="status" className="mt-3 flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-sm text-accent-700">
+          <Info aria-hidden className="h-4 w-4 shrink-0" />
+          {filtersNote}
+          <button type="button" aria-label="Dismiss" className="ml-auto rounded p-0.5 hover:bg-accent-100" onClick={() => setFiltersNote(null)}>
+            <X aria-hidden className="h-4 w-4" />
+          </button>
+        </p>
+      )}
+
       {/* Items */}
       {total === 0 ? (
         <div className="mt-4">
@@ -190,7 +267,14 @@ export default function ChecklistView({ projectId, moduleId, type, items }: Prop
       ) : (
         <ul className="mt-4 space-y-2.5">
           {visible.map((item) => (
-            <ItemRow key={item.id} projectId={projectId} checklistType={type} item={item} onChangeStatus={changeStatus} />
+            <ItemRow
+              key={item.id}
+              projectId={projectId}
+              checklistType={type}
+              item={item}
+              highlighted={item.id === highlightId}
+              onChangeStatus={changeStatus}
+            />
           ))}
         </ul>
       )}
