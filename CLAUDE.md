@@ -230,6 +230,23 @@ See `.env.example`. Real values go in `.env` / `.env.local` (git-ignored).
 - **Fix round 2 — done.** Ready rules wording/panel, AI result rewrite,
   bug editor origin navigation, clickable bug list rows, checklist deep
   link, dashboard default counts activity (`touchProject`).
+- **Phase 8 — prepared.** Vercel config committed, pushed to
+  `github.com/muradismayil/qa-time-manager` (`main`). The Vercel project
+  import + env vars are done by the user.
+
+## Deployment (Phase 8)
+
+- `vercel.json`: only `"regions": ["fra1"]` (Frankfurt, same as Neon;
+  Hobby = one region). Framework/build/install stay auto-detected.
+- `export const maxDuration = 90` (literal, statically read) on every page
+  whose Server Actions call AI: functional + gui checklist pages, bug list,
+  bug editor. Worst case per AI call ≈ 61 s (3 × 20 s timeouts + 1 s retry
+  pause). Hobby with Fluid compute allows up to 300 s. If timeouts in
+  `src/lib/ai/config.ts` change, re-check these values.
+- The build is `next build` only; `postinstall` runs `prisma generate`.
+  NO migrations on Vercel — run `npm run db:migrate` locally against Neon.
+- Vercel env vars: `DATABASE_URL` (pooled), `GEMINI_API_KEY`,
+  `GROQ_API_KEY`. `DIRECT_URL` is not needed there (CLI only).
 
 ## Navigation rules (Fix round 2)
 

@@ -9,6 +9,9 @@ import BatchGenerate from "@/components/bugs/BatchGenerate";
 import { Breadcrumb, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Bug reports · QA Time Manager" };
+// Server Actions on this page call the AI (Gemini, retry, Groq fallback:
+// up to ~61 s with the timeouts in src/lib/ai/config.ts). Must be a literal.
+export const maxDuration = 90;
 
 export default function BugsPage({ params }: PageProps<"/projects/[id]/bugs">) {
   return (

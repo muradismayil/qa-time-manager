@@ -9,6 +9,9 @@ import { TYPE_LABELS, TYPE_SLUGS } from "@/lib/checklist/constants";
 import { Breadcrumb } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Bug report · QA Time Manager" };
+// Server Actions on this page call the AI (Gemini, retry, Groq fallback:
+// up to ~61 s with the timeouts in src/lib/ai/config.ts). Must be a literal.
+export const maxDuration = 90;
 
 export default function BugReportPage({ params, searchParams }: PageProps<"/projects/[id]/bugs/[bugId]">) {
   return (
