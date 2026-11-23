@@ -4,7 +4,7 @@ Readable transcript of the Claude Code sessions used to build this project.
 Raw tool calls and their output (file contents, command output) are left out;
 a short note in *(italics)* shows what was done between replies.
 
-# Session 1 — started 2026-11-21 14:16 UTC
+# Session 1 
 
 ## User
 
